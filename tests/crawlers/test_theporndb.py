@@ -117,6 +117,18 @@ _OTHER_SHARED_ID = _record(
     site="Men In Pain",
     record_id="other-4072",
 )
+_MANYVIDS = _record(
+    "manyvids:purple-bitch:glory-hole",
+    title="Glory Hole for Anime Girlfriend",
+    date="2021-09-21",
+    site="Manyvids: Purple Bitch",
+)
+_MANYVIDS_HOBBY = _record(
+    "hobbyporn:purple-bitch:glory-hole",
+    title="Glory Hole For Anime Girlfriend",
+    date="2021-09-24",
+    site="HobbyPorn: Purple Bitch",
+)
 
 
 PICK_CASES: list[tuple[str, list[dict[str, Any]], str | None, dict[str, Any] | None]] = [
@@ -178,6 +190,10 @@ PICK_CASES: list[tuple[str, list[dict[str, Any]], str | None, dict[str, Any] | N
     ),
     # 文件名只有数字, 对不上任何标题 → 未命中
     ("4072", [_KIN8_SHARED_HOUSE, _OTHER_SHARED_ID], "/欧美/4072.mp4", None),
+    # 订阅平台的作品名没有番号形态: 条目标题完整出现在入参里即命中, 同名多来源取首条
+    ("Purple Bitch - Glory Hole For Anime Girlfriend", [_MANYVIDS_HOBBY, _MANYVIDS], None, _MANYVIDS_HOBBY),
+    # 标题不完整 (缺后半段) 时不命中, 避免短标题在无关作品上误配
+    ("Purple Bitch - Glory Hole", [_MANYVIDS_HOBBY, _MANYVIDS], None, None),
 ]
 
 
