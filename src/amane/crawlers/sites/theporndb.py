@@ -175,6 +175,7 @@ class ThePornDBCrawler(Crawler):
             score_max=_SCORE_MAX,
             external_id=record.id or None,
             source_url=_source_url(record),
+            homepage_urls=[link.url for link in record.urls if link.url],
         )
 
 

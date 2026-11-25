@@ -34,6 +34,12 @@ class _Named(ResponseModel):
     name: str = ""
 
 
+class _Url(ResponseModel):
+    """条目上的站点外链; 下游用其中的厂商官网链接补抓预告片 / 剧照."""
+
+    url: str = ""
+
+
 class _Media(ResponseModel):
     """背景图 / 海报的多尺寸; 部分尺寸的键可能不出现."""
 
@@ -63,6 +69,7 @@ class SceneRecord(ResponseModel):
     performers: list[_Performer] = Field(default_factory=list)
     tags: list[_Named] = Field(default_factory=list)
     directors: list[_Named] = Field(default_factory=list)
+    urls: list[_Url] = Field(default_factory=list)
     background: _Media | None = None
     posters: _Media | None = None
 
