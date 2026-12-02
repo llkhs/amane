@@ -3557,6 +3557,7 @@ export const HotSettingsSchema = {
                             'ja',
                             'en'
                         ],
+                        merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
                         trailer_mode: 'all',
@@ -3794,6 +3795,7 @@ export const HotSettingsSchema = {
                             'ja',
                             'en'
                         ],
+                        merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
                         trailer_mode: 'all',

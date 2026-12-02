@@ -10259,6 +10259,7 @@
                     "ja",
                     "en"
                   ],
+                  "merge_variant_stills": false,
                   "official_routes": {},
                   "rate_limit": 2.0,
                   "trailer_mode": "all",
@@ -10496,6 +10497,7 @@
                     "ja",
                     "en"
                   ],
+                  "merge_variant_stills": false,
                   "official_routes": {},
                   "rate_limit": 2.0,
                   "trailer_mode": "all",
