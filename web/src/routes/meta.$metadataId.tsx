@@ -406,6 +406,9 @@ function TitleDetailPage() {
     );
   }
 
+  // 带上媒体文件 id, 刮削才能取到 oshash; TPDB 靠指纹定位场景, 文本检索对
+  // 「22.DEVILSFILM.OMG ...」这类文件名番号一条都命中不了.
+  const firstFileId = data.files[0]?.id;
   const item: MetadataResponse = data.metadata;
   // 详情只展示一张主图: 优先横版封面 (thumb), 失败或不存在时回退竖版海报.
   const thumbSrc = item.thumb_url ?? item.thumb_urls?.[0] ?? null;
@@ -872,7 +875,9 @@ function TitleDetailPage() {
               <Menu.Dropdown>
                 <Menu.Item
                   onClick={() =>
-                    scrapeMutation.mutate({ body: { type: "scrape", number: item.number } })
+                    scrapeMutation.mutate({
+                      body: { type: "scrape", number: item.number, media_id: firstFileId },
+                    })
                   }
                 >
                   <Text size="sm">{t("common:actions.scrapeNormal")}</Text>
@@ -883,7 +888,12 @@ function TitleDetailPage() {
                 <Menu.Item
                   onClick={() =>
                     scrapeMutation.mutate({
-                      body: { type: "scrape", number: item.number, use_cache: [] },
+                      body: {
+                        type: "scrape",
+                        number: item.number,
+                        media_id: firstFileId,
+                        use_cache: [],
+                      },
                     })
                   }
                 >
