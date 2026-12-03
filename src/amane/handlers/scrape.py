@@ -67,6 +67,8 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
         self._partial_sources = frozenset(d.id for d in catalog if SourceTrait.NEEDS_PARTIAL in d.traits)
         self._file_hash_sources = frozenset(d.id for d in catalog if SourceTrait.USES_FILE_HASH in d.traits)
         self._last_resort_sources = frozenset(d.id for d in catalog if SourceTrait.LAST_RESORT in d.traits)
+        # 声明了 metadata_fields 的来源: 快照只保留这些字段.
+        self._declared_fields = {d.id: d.metadata_fields for d in catalog if d.metadata_fields}
 
     async def handle(self, payload: ScrapePayload) -> TaskResult[ScrapeResult]:
         bind_contextvars(number=payload.number)
@@ -135,6 +137,8 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
             load_rules=self._load_rules,
             last_resort_sites=frozenset(name for name in crawlers if name in self._last_resort_sources),
             previous_homepages=_previous_homepages(db_data),
+            # 只补单一字段的来源 (插件) 只让自己的声明字段进快照, 其余字段留空会让对比框变乱.
+            declared_fields=self._declared_fields,
         )
 
         # 站点结果已由引擎 _fetch_one 逐条上报到 summary.outcomes; 这里只记录调度顺序.
