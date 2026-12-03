@@ -452,6 +452,18 @@
           "merge_variant_stills": {
             "label": "Merge variant stills",
             "description": "Part pages of the same number each carry a still set the main page lacks; merging roughly doubles it. One extra API call per part."
+          },
+          "cover_variant": {
+            "label": "Multi-style cover · cover style",
+            "description": "SOD titles (e.g. STARS-156) have two covers on DMM: the DVD counter uses a DVD spread (poster on the right), the streaming counter uses a streaming layout (poster on the left). Only titles present in both counters show this choice.",
+            "options": {
+              "dvd": "DVD spread",
+              "streaming": "Streaming layout"
+            }
+          },
+          "save_variant_cover": {
+            "label": "Multi-style cover · also save the other style as stills",
+            "description": "When the two layouts differ visibly, keep the other one as the first still. Identical spreads are skipped so no duplicate image is added."
           }
         }
       },

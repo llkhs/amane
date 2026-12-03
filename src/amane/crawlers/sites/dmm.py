@@ -1,5 +1,6 @@
 """按 URL 分类路由到 digital / mono / rental / Fanza TV / DMM TV 解析器."""
 
+import io
 import json
 import re
 from collections.abc import Sequence
@@ -7,9 +8,10 @@ from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 
 from parsel import Selector
+from PIL import Image
 from pydantic import ValidationError
 
-from ...enums import ActorGender, SiteName
+from ...enums import ActorGender, CoverVariant, SiteName
 from ...net.errors import FailureReason, SourceError, parse_detail
 from ...utils.dates import normalize_calendar_date
 from ..base import Crawler, CrawlerProfile
@@ -40,6 +42,31 @@ class Category(StrEnum):
     MONO = "mono"
     RENTAL = "rental"
     OTHER = "other"
+
+
+#: 封面展开图里右侧竖版海报的宽度占比 (与裁切参数一致).
+_COVER_POSTER_RATIO = 0.706
+#: 两张图判定为同一张的相关性下限; 高于它就不再作为另一种版式另存.
+_SAME_PICTURE_CORRELATION = 0.95
+
+
+def _gray_signature(image: Image.Image) -> list[float]:
+    """64x64 灰度结构, 用于比两张图是不是同一版画面."""
+    small = image.convert("L").resize((64, 64), Image.Resampling.LANCZOS)
+    return [float(value) for value in small.tobytes()]
+
+
+def _structure_correlation(first: list[float], second: list[float]) -> float:
+    n = min(len(first), len(second))
+    if n == 0:
+        return 0.0
+    mean_a = sum(first[:n]) / n
+    mean_b = sum(second[:n]) / n
+    num = sum((first[i] - mean_a) * (second[i] - mean_b) for i in range(n))
+    den_a = sum((first[i] - mean_a) ** 2 for i in range(n)) ** 0.5
+    den_b = sum((second[i] - mean_b) ** 2 for i in range(n)) ** 0.5
+    total = den_a * den_b
+    return num / total if total else 0.0
 
 
 _CATEGORY_PRIORITY: dict[Category, int] = {
@@ -156,7 +183,7 @@ class DmmCrawler(Crawler):
         )
 
     async def _search(self, query: SearchQuery, options: FetchOptions | None = None) -> str | None:
-        url, _ = await self._search_with_siblings(query, options)
+        url, _, _ = await self._search_with_siblings(query, options)
         return url
 
     async def fetch(self, query: SearchQuery, options: FetchOptions | None = None) -> MediaMetadata | None:
@@ -166,18 +193,90 @@ class DmmCrawler(Crawler):
         旁支从检索结果里取, 不额外搜索; 每个旁支多一次接口调用, 因此由
         ``scraping.site_config.dmm.merge_variant_stills`` 控制, 默认关闭.
         """
-        url, siblings = await self._search_with_siblings(query, options)
+        url, siblings, alternate = await self._search_with_siblings(query, options)
         if not url:
             self.logger.warning("search miss", number=query.number)
             return None
         result = await self._scrape(url, options)
-        if result is None or not siblings or not self._merges_variant_stills():
+        if result is None:
             return result
 
-        merged = list(result.extrafanart)
-        for cid in siblings:
-            merged.extend(url for url in await self._variant_stills(cid) if url not in merged)
-        return result.model_copy(update={"extrafanart": merged})
+        if self._saves_variant_cover():
+            result = await self._apply_cover_variant(result, url, alternate)
+
+        if siblings and self._merges_variant_stills():
+            merged = list(result.extrafanart)
+            for cid in siblings:
+                merged.extend(url for url in await self._variant_stills(cid) if url not in merged)
+            result = result.model_copy(update={"extrafanart": merged})
+        return result
+
+    async def _apply_cover_variant(self, result: MediaMetadata, url: str, alternate: str | None) -> MediaMetadata:
+        """两个柜台都有时, 按配置选封面版式, 另一种版式可选地存为剧照.
+
+        SOD 系影片 (STARS-156 这类) 在配信柜与通販柜各有一套封面展开图: 通販柜是 DVD 版式
+        (海报在展开图右侧), 配信柜是流媒体版式 (海报在左侧, 右侧留给剧照拼贴). 两边画面
+        明显不同时才值得都留下; 一致时 (如 SGKI-013) 跳过, 避免重复图.
+        """
+        if alternate is None or not self.config:
+            return result
+        other = await self._scrape(alternate, None)
+        if other is None or not other.thumb_urls or not result.thumb_urls:
+            return result
+
+        primary = result.thumb_urls[0]
+        candidate = other.thumb_urls[0]
+        if primary == candidate:
+            return result
+
+        chosen_is_dvd = await self._cover_is_dvd(primary, result.poster_urls)
+        want_dvd = self.config.cover_variant is CoverVariant.DVD
+        if chosen_is_dvd != want_dvd:
+            # 换封面: 用另一柜那套展开图, 剧照仍以正片页为准.
+            result = result.model_copy(update={"thumb_urls": [candidate, *result.thumb_urls[1:]]})
+            primary, candidate = candidate, primary
+
+        if not self.config.save_variant_cover:
+            return result
+        if await self._same_picture(primary, candidate):
+            return result
+        return result.model_copy(update={"extrafanart": [candidate, *result.extrafanart]})
+
+    async def _cover_is_dvd(self, cover_url: str, poster_urls: list[str]) -> bool:
+        """封面展开图里海报在右侧的是 DVD 版式, 在左侧的是流媒体版式.
+
+        以 ps (竖版海报) 为基准, 分别与左右两侧裁出的方块比结构相关性, 取更像的那侧.
+        没有 ps 可比对时按 DVD 版式处理 (多数片都是这样).
+        """
+        if not poster_urls:
+            return True
+        try:
+            cover = Image.open(io.BytesIO(await self.client.get_bytes(cover_url))).convert("RGB")
+            poster = Image.open(io.BytesIO(await self.client.get_bytes(poster_urls[0]))).convert("RGB")
+        except Exception:
+            return True
+        width, height = cover.size
+        edge = int(height * _COVER_POSTER_RATIO)
+        if edge <= 0 or edge > width:
+            return True
+        reference = _gray_signature(poster)
+        left = _gray_signature(cover.crop((0, 0, edge, height)))
+        right = _gray_signature(cover.crop((width - edge, 0, width, height)))
+        return _structure_correlation(reference, right) >= _structure_correlation(reference, left)
+
+    async def _same_picture(self, first: str, second: str) -> bool:
+        try:
+            a = Image.open(io.BytesIO(await self.client.get_bytes(first))).convert("RGB")
+            b = Image.open(io.BytesIO(await self.client.get_bytes(second))).convert("RGB")
+        except Exception:
+            return False
+        return _structure_correlation(_gray_signature(a), _gray_signature(b)) > _SAME_PICTURE_CORRELATION
+
+    def _wants_cover_variant(self) -> bool:
+        return bool(self.config)
+
+    def _saves_variant_cover(self) -> bool:
+        return bool(self.config and (self.config.save_variant_cover or self.config.cover_variant))
 
     def _merges_variant_stills(self) -> bool:
         return bool(self.config and self.config.merge_variant_stills)
@@ -200,8 +299,8 @@ class DmmCrawler(Crawler):
 
     async def _search_with_siblings(
         self, query: SearchQuery, options: FetchOptions | None = None
-    ) -> tuple[str | None, list[str]]:
-        """返回选中的详情地址与同番号旁支的内容标识.
+    ) -> tuple[str | None, list[str], str | None]:
+        """返回选中的详情地址、同番号旁支的内容标识, 以及另一个柜台的候选地址.
 
         搜索页把「正片 + 分卷旁支」一并列出 (``1sgki00013`` 与 ``...13a`` / ``...13b`` /
         ``...13c``), 旁支各有正片页没有的整组剧照. 只认单字母后缀, 特典版 (``...313dod``)
@@ -213,7 +312,7 @@ class DmmCrawler(Crawler):
         # 拆出前缀与数字.
         match = re.search(r"([a-z]+)-?(\d+)", number_lower)
         if not match:
-            return None, []
+            return None, [], None
         prefix = match.group(1)
         digits = match.group(2)
 
@@ -243,19 +342,21 @@ class DmmCrawler(Crawler):
             html = Selector(text=text)
             found = self._parse_search_results(html, prefix, digits)
             all_urls.update(found)
-            if all_urls:
+            # 两个检索词打的是不同的柜台: 补零那个命中配信柜, 去零那个命中通販柜.
+            # 需要比对封面版式时两个都要, 否则第一次命中就 break 会拿不到另一套展开图.
+            if all_urls and not self._wants_cover_variant():
                 break
 
         if not all_urls:
             if not any_ok and last_error is not None:
                 raise last_error
-            return None, []
+            return None, [], None
 
         # 选择键依次为分类优先级、与规范化检索番号完全相等、URL 字典序, 末位键消除 set 迭代顺序的影响.
         exact_ids = frozenset({number_00, number_no_00})
         sorted_urls = sorted(all_urls, key=lambda u: self._selection_key(u, exact_ids), reverse=True)
         if not sorted_urls:
-            return None, []
+            return None, [], None
 
         chosen = sorted_urls[0]
         chosen_cid = DmmCrawler._url_content_id(chosen)
@@ -268,7 +369,12 @@ class DmmCrawler(Crawler):
                 # 只认「正片 cid + 单个字母」的分卷旁支.
                 if cid.startswith(chosen_cid) and len(cid) == len(chosen_cid) + 1 and cid[-1].isalpha():
                     siblings.append(cid)
-        return chosen, sorted(set(siblings))
+        # 同一番号可能同时存在于配信柜与通販柜, 两边的封面展开图版式不同.
+        # 只找这两个柜台的另一侧: FANZA TV 一类的分类排在通販前面, 按「分类不同」取会拿错.
+        chosen_category = _parse_category(chosen)
+        wanted = Category.MONO if chosen_category is Category.DIGITAL else Category.DIGITAL
+        alternate = next((candidate for candidate in sorted_urls[1:] if _parse_category(candidate) is wanted), None)
+        return chosen, sorted(set(siblings)), alternate
 
     def _parse_search_results(self, html: Selector, prefix: str, digits: str) -> list[str]:
         # 详情 URL 嵌在 script 里, 同时试转义与非转义两种 JSON 写法.

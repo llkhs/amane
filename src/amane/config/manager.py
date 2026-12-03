@@ -28,6 +28,7 @@ from ..enums import (
     ApiType,
     BrowserBackendName,
     BrowserMode,
+    CoverVariant,
     DownloadableResource,
     Language,
     MetadataField,
@@ -63,6 +64,8 @@ _SITES_WITH_API_TOKEN: list[Any] = [SiteName.THEPORNDB]
 _SITES_WITH_LANGUAGES: list[Any] = [SiteName.WIKIPEDIA]
 #: 番号旁支有独立剧照的站点. 搜索页把旁支一并列出, 合并它们的剧照能翻倍.
 _SITES_WITH_VARIANT_STILLS: list[Any] = [SiteName.DMM]
+#: 同一番号在 DMM 的配信柜与通販柜都有, 两边封面样式不同.
+_SITES_WITH_COVER_VARIANT: list[Any] = [SiteName.DMM]
 
 
 def _languages_schema(schema: dict[str, Any]) -> None:
@@ -340,6 +343,22 @@ class SiteConfig(BaseModel):
     @classmethod
     def _override_engine_available(cls, v: BrowserBackendName | None) -> BrowserBackendName | None:
         return None if v is None else _require_browser_engine(v, strict=False)
+
+    cover_variant: CoverVariant = Field(
+        default=CoverVariant.DVD, json_schema_extra={"x-visible-keys": _SITES_WITH_COVER_VARIANT}
+    )
+    """多样式封面选择 · 封面样式: 用哪一种排版的大图当封面.
+
+    SOD 系影片 (如 STARS-156) 在 DMM 有两个柜台: 配信柜与通販柜各有一套封面展开图.
+    通販柜是 DVD 版式 (海报在展开图右侧), 配信柜是流媒体版式 (海报在左侧、右侧留给剧照拼贴).
+    两个柜台都有的番号才会出现这个选择; 只有一边时按实际存在的取.
+    """
+
+    save_variant_cover: bool = Field(default=True, json_schema_extra={"x-visible-keys": _SITES_WITH_COVER_VARIANT})
+    """多样式封面选择 · 另一种样式也存为剧照.
+
+    两种版式画面明显不同时才有意义; 两个柜台的展开图一致 (如 SGKI-013) 会跳过, 不产生重复图.
+    """
 
     merge_variant_stills: bool = Field(default=False, json_schema_extra={"x-visible-keys": _SITES_WITH_VARIANT_STILLS})
     """合并同番号旁支页面的剧照: 旁支页各有整组剧照而正片页没有 (SGKI-013 正片 15 张, 三个旁支再加 24 张).

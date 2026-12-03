@@ -1068,6 +1068,13 @@ export type ConnectivityStatus = 'ok' | 'failed' | 'skipped';
 export type ContentType = 'censored' | 'uncensored' | 'chinese' | 'western' | 'fc2' | 'amateur' | 'hentai';
 
 /**
+ * CoverVariant
+ *
+ * 同一番号存在多种封面版式时, 取哪一种当封面.
+ */
+export type CoverVariant = 'dvd' | 'streaming';
+
+/**
  * CropAvatarRequest
  *
  * 从当前主图按像素框裁切头像 (相对 image_urls[0] 当前本地文件像素; 含就地超分后尺寸).
@@ -5046,6 +5053,11 @@ export type SiteConfig = {
     cookie?: {
         [key: string]: string;
     };
+    cover_variant?: CoverVariant;
+    /**
+     * Save Variant Cover
+     */
+    save_variant_cover?: boolean;
     /**
      * Merge Variant Stills
      */

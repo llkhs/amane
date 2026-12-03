@@ -71,6 +71,16 @@ class TrailerMode(StrEnum):
     ALL = "all"
 
 
+class CoverVariant(StrEnum):
+    """同一番号存在多种封面版式时, 取哪一种当封面."""
+
+    DVD = "dvd"
+    """DVD 展开图: 海报在右侧, 整张是标准封套 (SOD 系两个柜台里通販柜的那一张)."""
+
+    STREAMING = "streaming"
+    """流媒体版式: 海报在左侧, 右侧是剧照拼贴 (配信柜的那一张)."""
+
+
 class BrowserMode(StrEnum):
     OFF = "off"
     AUTO = "auto"

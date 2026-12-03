@@ -1863,6 +1863,16 @@ export const ContentTypeSchema = {
     title: 'ContentType'
 } as const;
 
+export const CoverVariantSchema = {
+    type: 'string',
+    enum: [
+        'dvd',
+        'streaming'
+    ],
+    title: 'CoverVariant',
+    description: '同一番号存在多种封面版式时, 取哪一种当封面.'
+} as const;
+
 export const CropAvatarRequestSchema = {
     properties: {
         left: {
@@ -3342,6 +3352,7 @@ export const HotSettingsSchema = {
                 site_config: {
                     '10musume': {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3350,12 +3361,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     '1pondo': {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3364,12 +3377,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     airav: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3378,12 +3393,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     avbase: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3392,12 +3409,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     avsox: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3406,12 +3425,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     c0930: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3420,12 +3441,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     caribbeancom: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3434,12 +3457,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     dahlia: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3448,12 +3473,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     data18: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3462,12 +3489,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'always',
                         use_proxy: true
                     },
                     dmm: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3476,12 +3505,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     faleno: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3490,12 +3521,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     fc2: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3504,12 +3537,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     fc2club: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3518,12 +3553,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     fc2ppvdb: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3532,12 +3569,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     freejavbt: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3546,12 +3585,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     gamma: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3560,12 +3601,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     getchu: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3574,12 +3617,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     gfriends: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3588,12 +3633,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     giga: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3602,12 +3649,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     h0930: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3616,12 +3665,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     h4610: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3630,12 +3681,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     heyzo: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3644,12 +3697,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     iqqtv: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3658,12 +3713,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     jav321: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3672,12 +3729,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     javbus: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3686,12 +3745,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     javdb: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3700,12 +3761,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     javlibrary: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3714,12 +3777,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     kin8: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3728,12 +3793,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     mgstage: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3742,12 +3809,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     minnano: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3756,12 +3825,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     muramura: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3770,12 +3841,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     official: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3784,12 +3857,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     official_generic: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3798,12 +3873,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     pacopacomama: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3812,12 +3889,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     prestige: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3826,12 +3905,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     r18dev: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3840,12 +3921,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     theporndb: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3854,12 +3937,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     wikipedia: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3868,12 +3953,14 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
                     },
                     xcity: {
                         cookie: {},
+                        cover_variant: 'dvd',
                         languages: [
                             'zh',
                             'ja',
@@ -3882,6 +3969,7 @@ export const HotSettingsSchema = {
                         merge_variant_stills: false,
                         official_routes: {},
                         rate_limit: 2,
+                        save_variant_cover: true,
                         trailer_mode: 'all',
                         use_browser: 'auto',
                         use_proxy: true
@@ -9700,6 +9788,21 @@ export const SiteConfigSchema = {
             type: 'object',
             title: 'Cookie',
             default: {}
+        },
+        cover_variant: {
+            $ref: '#/components/schemas/CoverVariant',
+            default: 'dvd',
+            'x-visible-keys': [
+                'dmm'
+            ]
+        },
+        save_variant_cover: {
+            type: 'boolean',
+            title: 'Save Variant Cover',
+            default: true,
+            'x-visible-keys': [
+                'dmm'
+            ]
         },
         merge_variant_stills: {
             type: 'boolean',

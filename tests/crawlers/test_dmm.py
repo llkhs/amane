@@ -325,7 +325,7 @@ async def test_variant_stills_merge_when_enabled(monkeypatch: pytest.MonkeyPatch
     """开关打开时把旁支的剧照并到正片之后, 重复的不再追加."""
 
     async def fake_search(query, options=None):
-        return "https://video.dmm.co.jp/av/content/?id=1sgki00013", ["1sgki00013a", "1sgki00013b"]
+        return "https://video.dmm.co.jp/av/content/?id=1sgki00013", ["1sgki00013a", "1sgki00013b"], None
 
     async def fake_scrape(url, options=None):
         return MediaMetadata(number="SGKI-013", title="t", extrafanart=["https://x/main-1.jpg"])
@@ -355,7 +355,7 @@ async def test_variant_stills_skipped_when_disabled(monkeypatch: pytest.MonkeyPa
     """默认关闭: 旁支的剧照不合并, 也不多发一次请求."""
 
     async def fake_search(query, options=None):
-        return "https://video.dmm.co.jp/av/content/?id=1sgki00013", ["1sgki00013a"]
+        return "https://video.dmm.co.jp/av/content/?id=1sgki00013", ["1sgki00013a"], None
 
     async def fake_scrape(url, options=None):
         return MediaMetadata(number="SGKI-013", title="t", extrafanart=["https://x/main-1.jpg"])
