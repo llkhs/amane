@@ -54,6 +54,9 @@ RAW_TO_DB_FIELD: dict[str, str] = {
 
 SCALAR_FIELD_NAMES: frozenset[str] = frozenset(SCALAR_FIELDS)
 
+#: 命中 ``prestige_first_makers`` 时二次聚合前置的站点.
+_STUDIO_FIRST_SITE: SiteName = SiteName.MGSTAGE
+
 # 受治理规则约束的分类字段; 顺序即候选名的收集顺序.
 # 演员不在其中: 规则登记实体展示名而源站只给原始名, 解析要查别名表, 取值期不做折叠.
 RULE_FIELD_KINDS: dict[MetadataField, FacetKind] = {
@@ -145,7 +148,8 @@ def _snapshot_with_declarations(
         if fields:
             # source_url 始终保留: 聚合型插件用它记录命中的子站, 对比框要靠它显示 av_wiki
             # 这类真实来源名, 不在 metadata_fields 里也要带上.
-            keep = fields | {"source_url"}
+            # number 是 MediaMetadata 的必填字段, 裁掉后快照无法还原, 复用会被降级成重抓.
+            keep = fields | {"source_url", "number"}
             dump = {key: value for key, value in dump.items() if key in keep}
         out[name] = dump
     return out
@@ -164,6 +168,7 @@ async def aggregate(
     last_resort_sites: frozenset[SourceName] = frozenset(),
     previous_homepages: Sequence[str] = (),
     declared_fields: Mapping[str, frozenset[str]] | None = None,
+    prestige_first_makers: Collection[str] = (),
 ) -> AggregateResult:
     fl = field_language or {}
     snapshots = cache or {}
@@ -195,6 +200,10 @@ async def aggregate(
 
     raw: dict[str, dict] = _snapshot_with_declarations(state.fetched, declared_fields)
 
+    # 制作商触发的二次聚合: 第一轮的 studio 命中配置时, 用已抓快照换一张前置图重取标量.
+    if prestige_first_makers and state.result.studio in set(prestige_first_makers):
+        _reaggregate_with_priority(state, graph, field_priority, fl, multi_lang_sites)
+
     _sanitize_aggregated_lists(state.result)
 
     return AggregateResult(
@@ -219,6 +228,8 @@ class ExecutionState:
     failed: list[SourceKey] = _f(default_factory=list)
     sites_queried: list[SourceKey] = _f(default_factory=list)
     result: AggregatedMetadata = _f(default_factory=lambda: AggregatedMetadata(number=""))
+    #: 本次执行取回的治理规则; 二次聚合重取标量时复用, 不再查库.
+    rules: RulesByKind | None = None
 
     def __post_init__(self):
         if not self.result.number:
@@ -265,6 +276,7 @@ async def execute_graph(
     queried: set[tuple[FacetKind, str]] = set()
     await _fetch_phase(state, first, query, crawlers, snapshots, None)
     rules = await _load_rules(load_rules, graph, state, queried)
+    state.rules = rules
     _resolve_scalars(graph, state, rules)
     await _report_progress(on_progress, state, first, field_total)
 
@@ -274,6 +286,7 @@ async def execute_graph(
         await _fetch_phase(state, second, query, crawlers, snapshots, partial)
         # 第二段新增的名字单独补查; 第一段已定值的字段不再取值, 不重复查.
         rules = await _load_rules(load_rules, graph, state, queried, base=rules)
+        state.rules = rules
         _resolve_scalars(graph, state, rules)
         await _report_progress(on_progress, state, second, field_total)
 
@@ -441,6 +454,63 @@ def _resolve_scalars(graph: FetchGraph, state: ExecutionState, rules: RulesByKin
                 continue
             _fill_resolved(state.result, field, resolved, cache_key)
             break
+
+
+def _reaggregate_with_priority(
+    state: ExecutionState,
+    graph: FetchGraph,
+    field_priority: FieldPriority,
+    field_language: FieldLanguage,
+    multi_lang_sites: frozenset[SourceName],
+) -> bool:
+    """制作商命中时把 ``_STUDIO_FIRST_SITE`` 提到各字段链最前, 用已抓快照重取标量.
+
+    不重新请求任何来源: ``state.fetched`` 原样复用, 只换字段链重跑 ``_resolve_scalars``.
+    重算后 ``studio`` 变化说明两轮取自不同制作商, 回滚到第一轮结果并返回 False.
+    """
+    site = str(_STUDIO_FIRST_SITE)
+    # 该内容类型的路由没有这个站时换图没有意义.
+    if not any(node.site == site for node in graph.nodes):
+        return False
+
+    before = copy.deepcopy(state.result)
+    _reset_scalars(state.result)
+    new_graph = build_graph(_bump_site(field_priority, site), field_language, multi_lang_sites=multi_lang_sites)
+    _resolve_scalars(new_graph, state, state.rules)
+    if state.result.studio != before.studio:
+        current().info(
+            "priority reaggregate rolled back: studio changed",
+            site=site,
+            before=before.studio,
+            after=state.result.studio,
+        )
+        state.result = before
+        return False
+    _fill_actor_genders(state.result, state.fetched)
+    current().debug("priority reaggregate applied", site=site, studio=state.result.studio)
+    return True
+
+
+def _reset_scalars(result: AggregatedMetadata) -> None:
+    """清空单源字段与来源标记, 让下一轮重新沿链取值."""
+    for field in SCALAR_FIELDS:
+        if field in (MetadataField.ACTORS, MetadataField.TAGS, MetadataField.DIRECTORS):
+            setattr(result, field, [])
+        else:
+            setattr(result, field, None)
+    result.field_sources.clear()
+
+
+def _bump_site(field_priority: FieldPriority, site: str) -> defaultdict[MetadataField, list[str]]:
+    """把 ``site`` 提到每个字段链最前; 不在该链上的字段保序不变."""
+    bumped: dict[MetadataField, list[str]] = {}
+    for field in ALL_FIELDS:
+        chain = [str(s) for s in field_priority[field]]
+        if site in chain:
+            chain.remove(site)
+            chain.insert(0, site)
+        bumped[field] = chain
+    return defaultdict(list, bumped)
 
 
 def _resolve_lang(
@@ -712,7 +782,8 @@ async def _fetch_one(
             meta = MediaMetadata(**cached)
             current().note_cache_hit(node.cache_key)
             return node, _normalize_source_text(meta)
-        except TypeError:
+        except TypeError, ValueError:
+            # 快照含非法字段 / 缺必填字段: 降级为正常 fetch, 不让一条坏快照把整个任务打挂.
             current().warning("reuse snapshot failed, refetch", site=site, lang=lang)
 
     crawler = crawlers.get(site)

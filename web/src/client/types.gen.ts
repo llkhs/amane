@@ -4674,6 +4674,12 @@ export type ScrapingConfig = {
         [key in MetadataField]?: Array<'10musume' | '1pondo' | 'airav' | 'avbase' | 'avsox' | 'c0930' | 'caribbeancom' | 'dahlia' | 'data18' | 'dmm' | 'faleno' | 'fc2' | 'fc2club' | 'fc2ppvdb' | 'freejavbt' | 'gamma' | 'getchu' | 'giga' | 'h0930' | 'h4610' | 'heyzo' | 'iqqtv' | 'jav321' | 'javbus' | 'javdb' | 'javlibrary' | 'kin8' | 'mgstage' | 'muramura' | 'official' | 'official_generic' | 'pacopacomama' | 'prestige' | 'r18dev' | 'theporndb' | 'xcity'>;
     };
     /**
+     * Prestige First Makers
+     *
+     * 命中这些制作商 (studio) 的影片二次聚合: 把 mgstage 提到路由最前. プレステージ 的独占特典只在 mgstage 有, 同片在 FANZA 上是通常版 (标题无特典标记, 时长短 15-20 分钟).
+     */
+    prestige_first_makers?: Array<string>;
+    /**
      * Field Language
      */
     field_language?: {

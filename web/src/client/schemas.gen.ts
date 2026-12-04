@@ -3339,6 +3339,9 @@ export const HotSettingsSchema = {
                 },
                 field_priority: {},
                 field_blacklist: {},
+                prestige_first_makers: [
+                    'プレステージ'
+                ],
                 field_language: {
                     actors: 'zh_cn',
                     directors: 'zh_cn',
@@ -9208,6 +9211,14 @@ export const ScrapingConfigSchema = {
             },
             type: 'object',
             title: 'Field Blacklist'
+        },
+        prestige_first_makers: {
+            items: {
+                type: 'string'
+            },
+            type: 'array',
+            title: 'Prestige First Makers',
+            description: '命中这些制作商 (studio) 的影片二次聚合: 把 mgstage 提到路由最前. プレステージ 的独占特典只在 mgstage 有, 同片在 FANZA 上是通常版 (标题无特典标记, 时长短 15-20 分钟).'
         },
         field_language: {
             additionalProperties: {

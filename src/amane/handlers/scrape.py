@@ -139,6 +139,7 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
             previous_homepages=_previous_homepages(db_data),
             # 只补单一字段的来源 (插件) 只让自己的声明字段进快照, 其余字段留空会让对比框变乱.
             declared_fields=self._declared_fields,
+            prestige_first_makers=self._config.scraping.prestige_first_makers,
         )
 
         # 站点结果已由引擎 _fetch_one 逐条上报到 summary.outcomes; 这里只记录调度顺序.

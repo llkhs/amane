@@ -566,6 +566,10 @@
       "multi_trailer": {
         "label": "Multiple trailers",
         "description": "Save every trailer candidate under trailers/ instead of keeping a single trailer.mp4."
+      },
+      "prestige_first_makers": {
+        "label": "Studio-triggered reaggregation",
+        "description": "For films from these studios, aggregate again with mgstage placed first. Prestige exclusives are only on mgstage. Leave empty to disable."
       }
     },
     "media_server": {

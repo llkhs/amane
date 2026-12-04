@@ -1422,13 +1422,163 @@ def test_snapshot_keeps_only_declared_fields() -> None:
     declared = {"monocon.uncensored_gallery": frozenset({"extrafanart"})}
     raw = _snapshot_with_declarations(fetched, declared)
 
-    # source_url 恒定保留: 对比框靠它显示命中的子站.
+    # source_url 恒定保留: 对比框靠它显示命中的子站; number 是必填字段, 裁掉后快照无法还原.
     kept = set(raw["monocon.uncensored_gallery"])
     assert "extrafanart" in kept
     assert "source_url" in kept
+    assert "number" in kept
     assert "title" not in kept
     # 未声明的来源全量保留.
     assert "title" in raw["dmm"]
     assert raw["dmm"]["title"] == "标题"
     # 无声明映射时也不裁剪.
     assert "title" in _snapshot_with_declarations(fetched, None)["monocon.uncensored_gallery"]
+
+
+# ============================================================
+# 制作商触发的二次聚合
+# ============================================================
+
+MG = SiteName.MGSTAGE
+MG_K = str(MG)
+PRESTIGE = "プレステージ"
+
+
+class TestReaggregatePriority:
+    """第一轮 studio 命中配置时, 用已抓快照把 mgstage 提到链首重取标量; 不重新请求任何来源."""
+
+    @pytest.mark.asyncio
+    async def test_prestige_hits_mgstage_first(self) -> None:
+        dmm = MockCrawler(MediaMetadata(number="ABP-611", title="通常版", studio=PRESTIGE, runtime=135))
+        mgs = MockCrawler(MediaMetadata(number="ABP-611", title="特典版", studio=PRESTIGE, runtime=155))
+
+        result = await aggregate(
+            SearchQuery("ABP-611"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.title == "特典版"
+        assert result.metadata.runtime == 155
+        assert result.field_sources["title"] == MG_K
+        # 零网络: 每个来源只被请求一次, 重算全部来自 fetched.
+        assert len(dmm.fetch_calls) == 1
+        assert len(mgs.fetch_calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_other_studio_keeps_route_order(self) -> None:
+        dmm = MockCrawler(MediaMetadata(number="SGKI-001", title="通常版", studio="SHIGEKI", runtime=137))
+        mgs = MockCrawler(MediaMetadata(number="SGKI-001", title="特典版", studio="SHIGEKI", runtime=135))
+
+        result = await aggregate(
+            SearchQuery("SGKI-001"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.title == "通常版"
+        assert result.metadata.runtime == 137
+        assert result.field_sources["title"] == K2
+        assert len(mgs.fetch_calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_scalar_falls_back_after_bump(self) -> None:
+        """前置站缺该字段时继续沿新链回退, 不因重排中断."""
+        dmm = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, title="通常版", plot="DMM剧情"))
+        mgs = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, plot=None))
+
+        result = await aggregate(
+            SearchQuery("X"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.title == "通常版"
+        assert result.field_sources["title"] == K2
+        assert result.metadata.plot == "DMM剧情"
+        assert result.field_sources["plot"] == K2
+
+    @pytest.mark.asyncio
+    async def test_studio_change_rolls_back(self) -> None:
+        """重算后 studio 变了 → 回滚到第一轮结果与来源标记."""
+        dmm = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, title="通常版", runtime=135))
+        mgs = MockCrawler(MediaMetadata(number="X", studio="別メーカー", title="特典版", runtime=155))
+
+        result = await aggregate(
+            SearchQuery("X"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.studio == PRESTIGE
+        assert result.metadata.title == "通常版"
+        assert result.metadata.runtime == 135
+        assert result.field_sources["title"] == K2
+
+    @pytest.mark.asyncio
+    async def test_missing_site_is_noop(self) -> None:
+        """路由里没有 mgstage (如无码) → 不换图, 结果保持第一轮."""
+        dmm = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, title="通常版"))
+
+        result = await aggregate(
+            SearchQuery("X"),
+            {K2: dmm},
+            defaultdict(lambda: [DMM]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.title == "通常版"
+        assert result.field_sources["title"] == K2
+        assert len(dmm.fetch_calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_empty_config_keeps_route_order(self) -> None:
+        """未配置制作商 → 不触发二次聚合."""
+        dmm = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, title="通常版"))
+        mgs = MockCrawler(MediaMetadata(number="X", studio=PRESTIGE, title="特典版"))
+
+        result = await aggregate(
+            SearchQuery("X"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+        )
+
+        assert result.metadata.title == "通常版"
+        assert result.field_sources["title"] == K2
+
+    @pytest.mark.asyncio
+    async def test_url_fields_keep_first_round_order(self) -> None:
+        """二次聚合只重取标量: 图片拼接顺序仍按第一轮, 不把 mgstage 的封面放到首位."""
+        dmm = MockCrawler(
+            MediaMetadata(
+                number="X",
+                studio=PRESTIGE,
+                title="通常版",
+                poster_urls=["http://dmm/p.jpg"],
+                thumb_urls=["http://dmm/t.jpg"],
+            )
+        )
+        mgs = MockCrawler(
+            MediaMetadata(
+                number="X",
+                studio=PRESTIGE,
+                title="特典版",
+                poster_urls=["http://mgs/p.jpg"],
+                thumb_urls=["http://mgs/t.jpg"],
+            )
+        )
+
+        result = await aggregate(
+            SearchQuery("X"),
+            {K2: dmm, MG_K: mgs},
+            defaultdict(lambda: [DMM, MG]),
+            prestige_first_makers=[PRESTIGE],
+        )
+
+        assert result.metadata.title == "特典版"
+        assert result.metadata.poster_urls == ["http://dmm/p.jpg", "http://mgs/p.jpg"]
+        assert result.metadata.thumb_urls == ["http://dmm/t.jpg", "http://mgs/t.jpg"]

@@ -566,6 +566,10 @@
       "multi_trailer": {
         "label": "多预告片",
         "description": "启用后所有候选都落盘到 trailers/ 子目录, 而不是只留一个 trailer.mp4。"
+      },
+      "prestige_first_makers": {
+        "label": "制作商触发二次聚合",
+        "description": "命中这些制作商 (studio) 的影片时二次聚合, 把 mgstage 提到路由最前. プレステージ 的独占特典只在 mgstage 有. 留空关闭."
       }
     },
     "media_server": {

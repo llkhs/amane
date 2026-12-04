@@ -454,6 +454,13 @@ class ScrapingConfig(BaseModel):
     )
     """该字段取值时跳过这些站点. 编译时从该字段链上剔除; 不在路由中的站无效."""
 
+    prestige_first_makers: list[str] = Field(
+        default_factory=lambda: ["プレステージ"],
+        description="命中这些制作商 (studio) 的影片二次聚合: 把 mgstage 提到路由最前. "
+        "プレステージ 的独占特典只在 mgstage 有, 同片在 FANZA 上是通常版 (标题无特典标记, 时长短 15-20 分钟).",
+    )
+    """按第一轮得到的 studio 触发, 不看 publisher. 留空关闭二次聚合."""
+
     field_language: dict[MetadataField, Language] = Field(
         default_factory=lambda: {f: Language.ZH_CN for f in MetadataField if f in LANG_METADATA_FIELD_SET},
         json_schema_extra={"x-frozen-keys": True},
