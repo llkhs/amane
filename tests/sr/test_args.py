@@ -75,3 +75,23 @@ class TestBuildArgsWaifu2x:
         """waifu2x 预设 noise_level=-1, 不输出 -n 降噪参数."""
         result = build_args(Path("a.jpg"), Path("b.jpg"), _cfg(preset=SrPreset.WAIFU_PHOTO_2X))
         assert "-n" not in result
+
+
+class TestBuildArgsAmanePoster:
+    def test_minimal(self):
+        """自训练封面模型走 realesrgan 二进制, 4x."""
+        inp = Path("in.jpg")
+        out = Path("out.jpg")
+        result = build_args(inp, out, _cfg(preset=SrPreset.AMANE_POSTER_4X))
+        assert result == [
+            "-i",
+            str(inp.absolute()),
+            "-o",
+            str(out.absolute()),
+            "-n",
+            "amane-poster",
+            "-s",
+            "4",
+            "-f",
+            "jpg",
+        ]
