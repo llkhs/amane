@@ -71,6 +71,10 @@ class SourceTrait(StrEnum):
     # 最后手段: 只有同次刮削里前面的来源全部没结果时才调用. 用于成本高或成功率不稳的来源
     # (例如要调模型的官网推断), 避免每次刮削都触发.
     LAST_RESORT = "last_resort"
+    # 剧照兜底: 排在普通/依赖/最后手段来源之后执行, 收到含前序全部来源剧照组的 partial_result.
+    # 用于代价高或有限速的来源: 插件应在 fetch 里检查前序来源是否已有全套高清剧照,
+    # 不需要时直接返回 None、不发请求.
+    STILLS_FALLBACK = "stills_fallback"
 
 
 class SourceDescriptor(BaseModel):

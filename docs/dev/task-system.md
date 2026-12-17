@@ -54,11 +54,11 @@ SCRAPE **没有**「缓存命中即整体跳过爬取」的快速返回 — 完�
 
 ## 字段级多源聚合
 
-`aggregate` (`src/amane/aggregate/`) 先把优先级配置编译成**获取图** (`build_graph`), 再分两段执行 (`execute_graph`):
+`aggregate` (`src/amane/aggregate/`) 先把优先级配置编译成**获取图** (`build_graph`), 再分阶段执行 (`execute_graph`):
 
 - **建图**: handler 先把 `content_routes[type]`、稀疏 `field_priority` 与稀疏 `field_blacklist` 编成每字段站点链 (见 [config.md](config.md)); `content_routes` 是该类型资格真值, 被全部字段黑名单的站不产生节点. 站点 + 语言唯一确定一个 `FetchNode` (`cache_key`); 站点在任一字段上需要语言时统一用带语言节点.
-- **执行**: 未声明依赖的节点并发请求; 声明 `SourceTrait.NEEDS_PARTIAL` 的来源 (按来源目录的 `traits` 判定) 在第二段并发, 段间注入只读的前序聚合 (`partial_result`, 深拷贝, 内容见 [plugins.md](plugins.md)). 节点不因标量已满足而跳过. `crawlers` 映射是可用集合: 禁用插件 / 未安装第三方 / 构造失败都不在其中, 图节点直接跳过并沿链继续, 不调用 `invoke_source` (因此不会记成 unexpected).
-- **取值**: 标量沿链取第一个非空值 (判定为真值, `0` / 空串 / 空列表都算空), 空值继续回退, 链上仍有未执行节点时中断该字段; 只有非空值写入 `field_sources`. 六个分类字段先按治理规则收敛再判空, 被剔除的取值不算命中 (多值字段整份剔除才回退, 见 [data-model.md](data-model.md)); 规则按本段候选名一次查出. 聚合类字段 (URL / score / extrafanart) 在全部请求结束后按该字段 `field_chains` 拼接, 不按返回先后排列; 某站未返回或该字段为空则跳过. 评分在这一步按来源 `score_max` 换成十分制, 因此同一份 `raw` 重新聚合即得归一值. 段间另按同一顺序为 `partial_result` 装配一次图片地址, 只取第一段节点. 标量可以全空: 只要有来源返回结果, 任务仍成功. 落库跳过锁定字段, 见 [data-model.md](data-model.md).
+- **执行**: 未声明依赖的节点并发请求; 声明 `SourceTrait.NEEDS_PARTIAL` 的来源 (按来源目录的 `traits` 判定) 在第二段并发, 段间注入只读的前序聚合 (`partial_result`, 深拷贝, 内容见 [plugins.md](plugins.md)); 声明 `SourceTrait.LAST_RESORT` 的来源在第三段, 仅当前两段没有任何预告片时调用; 声明 `SourceTrait.STILLS_FALLBACK` 的来源在最后一段并发, 收到前面全部来源的 `partial_result` (含剧照分组), 自己判断前序来源是否已有全套高清, 不需要时返回 `None` 即可不发请求, 该段只贡献剧照、不重取标量. 节点不因标量已满足而跳过. `crawlers` 映射是可用集合: 禁用插件 / 未安装第三方 / 构造失败都不在其中, 图节点直接跳过并沿链继续, 不调用 `invoke_source` (因此不会记成 unexpected).
+- **取值**: 标量沿链取第一个非空值 (判定为真值, `0` / 空串 / 空列表都算空), 空值继续回退, 链上仍有未执行节点时中断该字段; 只有非空值写入 `field_sources`. 六个分类字段先按治理规则收敛再判空, 被剔除的取值不算命中 (多值字段整份剔除才回退, 见 [data-model.md](data-model.md)); 规则按本段候选名一次查出. 聚合类字段 (URL / score / extrafanart) 在全部请求结束后按该字段 `field_chains` 拼接, 不按返回先后排列; 某站未返回或该字段为空则跳过. 评分在这一步按来源 `score_max` 换成十分制, 因此同一份 `raw` 重新聚合即得归一值. 段间另按同一顺序为 `partial_result` 装配一次图片地址: 封面 / 缩略图 / 预告片只取已完成节点, 剧照按来源分组给出 (与最终 `extrafanart_urls` 同形), 未跑完的来源不出现. 标量可以全空: 只要有来源返回结果, 任务仍成功. 落库跳过锁定字段, 见 [data-model.md](data-model.md).
 - **二次聚合**: 第一轮 `studio` 命中 `prestige_first_makers` 时, 把 mgstage 提到各字段链最前, 用同一份 `fetched` 重跑标量取值, 不重新请求任何来源; 图片 / 评分 / 剧照仍按第一轮顺序, 不受这次重排影响. 重算后 `studio` 变化说明两轮来自不同制作商, 回滚到第一轮结果.
 
 ## TaskHandler 契约

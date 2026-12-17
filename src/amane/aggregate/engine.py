@@ -166,6 +166,7 @@ async def aggregate(
     deferred_sites: frozenset[SourceName] = frozenset(),
     load_rules: LoadRules | None = None,
     last_resort_sites: frozenset[SourceName] = frozenset(),
+    stills_fallback_sites: frozenset[SourceName] = frozenset(),
     previous_homepages: Sequence[str] = (),
     declared_fields: Mapping[str, frozenset[str]] | None = None,
     prestige_first_makers: Collection[str] = (),
@@ -184,6 +185,7 @@ async def aggregate(
         deferred_sites=deferred_sites,
         load_rules=load_rules,
         last_resort_sites=last_resort_sites,
+        stills_fallback_sites=stills_fallback_sites,
         previous_homepages=previous_homepages,
     )
 
@@ -245,6 +247,7 @@ async def execute_graph(
     deferred_sites: frozenset[SourceName] = frozenset(),
     load_rules: LoadRules | None = None,
     last_resort_sites: frozenset[SourceName] = frozenset(),
+    stills_fallback_sites: frozenset[SourceName] = frozenset(),
     previous_homepages: Sequence[str] = (),
 ) -> ExecutionState:
     """两段并发请求; 段间给声明来源注入已定值单源字段与第一段已抓到的图片地址, 全部结束后按字段链拼接多源字段."""
@@ -263,14 +266,25 @@ async def execute_graph(
 
     available = [node for node in graph.nodes if node.site in crawlers]
     last_resort = {str(site) for site in last_resort_sites}
-    first = [node for node in available if node.site not in deferred and node.site not in last_resort]
-    second = [node for node in available if node.site in deferred and node.site not in last_resort]
-    fallback = [node for node in available if node.site in last_resort]
+    stills_fallback = {str(site) for site in stills_fallback_sites}
+    first = [
+        node
+        for node in available
+        if node.site not in deferred and node.site not in last_resort and node.site not in stills_fallback
+    ]
+    second = [
+        node
+        for node in available
+        if node.site in deferred and node.site not in last_resort and node.site not in stills_fallback
+    ]
+    fallback = [node for node in available if node.site in last_resort and node.site not in stills_fallback]
+    stills = [node for node in available if node.site in stills_fallback]
     current().debug(
         "fetch phases",
         first=[node.cache_key for node in first],
         second=[node.cache_key for node in second],
         fallback=[node.cache_key for node in fallback],
+        stills_fallback=[node.cache_key for node in stills],
     )
 
     queried: set[tuple[FacetKind, str]] = set()
@@ -301,19 +315,37 @@ async def execute_graph(
         _resolve_scalars(graph, state)
         await _report_progress(on_progress, state, fallback, field_total)
 
+    if stills:
+        # 剧照兜底: 拿到前序全部来源的剧照组 (含第二段与最后手段来源), 插件自己判断
+        # 是否已有全套高清; 不需要时返回 None、不发请求. 该段来源只贡献剧照, 不重取标量.
+        partial = _partial_snapshot(graph, state, (*first, *second, *fallback))
+        await _fetch_phase(state, stills, query, crawlers, snapshots, partial)
+        await _report_progress(on_progress, state, stills, field_total)
+
     _assemble_aggregate_fields(graph, state)
     _fill_actor_genders(state.result, state.fetched)
     return state
 
 
 def _partial_snapshot(graph: FetchGraph, state: ExecutionState, done: Sequence[FetchNode]) -> AggregatedMetadata:
-    """段间快照: 已完成节点的字段定值 + 图片地址 + 官网链接.
+    """段间快照: 已完成节点的字段定值 + 各来源图片地址 + 官网链接.
 
     图片只装配已跑完的节点: 后续段的贡献尚未取得, 它在链上的位置也无从预知.
+    剧照按来源分组给出 (与最终 ``extrafanart_urls`` 同形), 供剧照兜底来源判断
+    前序来源是否已经拿到全套高清; 未跑完的来源不出现.
     官网链接也要传下去, 通用官网源靠它才知道抓哪里.
     """
+    done_keys = {node.cache_key for node in done}
     partial = copy.deepcopy(state.result)
-    _assemble_url_fields(graph, state.fetched, partial, cache_keys={node.cache_key for node in done})
+    _assemble_url_fields(graph, state.fetched, partial, cache_keys=done_keys)
+    extrafanart: dict[str, list[str]] = {}
+    for node in graph.field_chains[MetadataField.EXTRAFANART]:
+        if node.cache_key not in done_keys:
+            continue
+        data = state.fetched.get(node.cache_key)
+        if data is not None and data.extrafanart:
+            extrafanart[node.cache_key] = list(data.extrafanart)
+    partial.extrafanart_urls = extrafanart
     for data in state.fetched.values():
         if data is None:
             continue

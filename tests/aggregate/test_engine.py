@@ -658,6 +658,63 @@ class TestTwoPhaseExecution:
         assert live.partials == [None]
 
 
+class TestStillsFallbackExecution:
+    @pytest.mark.asyncio
+    async def test_stills_fallback_runs_last_and_sees_prior_extrafanart(self):
+        """剧照兜底排在第二段之后, 能从 partial 看到前序来源的剧照分组."""
+        fp = defaultdict(lambda: [DB, DMM, OFF])
+        graph = build_graph(fp, {})
+
+        first = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://e1.jpg"], title="T1"))
+        second = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://e2.jpg"], title="T2"))
+        stills = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://e3.jpg"]))
+
+        state = await execute_graph(
+            graph,
+            {K1: first, K2: second, str(OFF): stills},
+            SearchQuery("X"),
+            deferred_sites=frozenset({DMM}),
+            stills_fallback_sites=frozenset({OFF}),
+        )
+
+        # 第二段也能拿到第一段的剧照组 (partial 的 extrafanart_urls 与最终同为来源分组).
+        assert second.partials[0] is not None
+        assert second.partials[0].extrafanart_urls == {K1: ["http://e1.jpg"]}
+        # 剧照兜底最后执行, 能看到第一段与第二段全部来源的组.
+        assert stills.partials[0] is not None
+        assert stills.partials[0].extrafanart_urls == {K1: ["http://e1.jpg"], K2: ["http://e2.jpg"]}
+        assert state.sites_queried == [K1, K2, str(OFF)]
+        # 最终仍按字段链保留三个来源组.
+        assert state.result.extrafanart_urls == {
+            K1: ["http://e1.jpg"],
+            K2: ["http://e2.jpg"],
+            str(OFF): ["http://e3.jpg"],
+        }
+
+    @pytest.mark.asyncio
+    async def test_stills_fallback_runs_after_last_resort(self):
+        """LAST_RESORT 之后才轮到剧照兜底, 且 partial 里带上最后手段来源的剧照组."""
+        fp = defaultdict(lambda: [DB, DMM, OFF])
+        graph = build_graph(fp, {})
+
+        first = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://f.jpg"], trailer_urls=[]))
+        last = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://l.jpg"], trailer_urls=[]))
+        stills = RecordingCrawler(_full_metadata(number="X", extrafanart=["http://s.jpg"], trailer_urls=[]))
+
+        await execute_graph(
+            graph,
+            {K1: first, K2: last, str(OFF): stills},
+            SearchQuery("X"),
+            last_resort_sites=frozenset({DMM}),
+            stills_fallback_sites=frozenset({OFF}),
+        )
+
+        assert last.partials[0] is not None
+        assert stills.partials[0] is not None
+        assert stills.partials[0].extrafanart_urls == {K1: ["http://f.jpg"], K2: ["http://l.jpg"]}
+        assert len(stills.queries) == 1
+
+
 # ============================================================
 # aggregate - 端到端编排
 # ============================================================

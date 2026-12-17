@@ -306,10 +306,11 @@ class Plugin(PlaybackPlugin):
 |------|------|
 | 能力 | `capabilities` 缺省为影片元数据. 仅提供播放的插件必须显式声明 `SourceCapability.PLAYBACK`, 否则加载失败. 声明的能力必须与继承的基类一致 |
 | 内容类型与字段 | 可选的 `content_types` 限定插件能加入哪些类型路由; `metadata_fields` 限定字段优先级与字段排除中可选择的字段 |
-| 默认速率 | 可选的 `rate_limit` (每秒请求数, 0.1 至 100) |
-| `traits` | Amane 识别的行为开关, 取值见 `SourceTrait`: `needs_partial`、`multi_language`、`uses_file_hash`. 未识别的取值被忽略, 因此插件可以预先声明较新版本 Amane 才支持的开关 |
+| 默认速率 | 可选的 `rate_limit` (每秒请求数, 0.1 至 100). 该来源 `urls` 所在 host 的限速同时作用于它的图片下载; 需要额外控制 API 间隔时由插件自己节流 (例如先 `await asyncio.sleep`) |
+| `traits` | Amane 识别的行为开关, 取值见 `SourceTrait`: `needs_partial`、`multi_language`、`uses_file_hash`、`last_resort`、`stills_fallback`. 未识别的取值被忽略, 因此插件可以预先声明较新版本 Amane 才支持的开关 |
 | 多语言 | 声明 `multi_language` 后, Amane 按字段语言偏好分别调用插件, `fetch` 经 `options.language` 取得本次的语言 |
-| 前序结果 | 声明 `needs_partial` 后, 插件排在聚合的第二段执行, 经只读的 `query.partial_result` 读取前序已确定的单值字段, 以及第一段各来源取得的封面、缩略图、预告片地址. 其中只含第一段的贡献, 不等于最终图片列表的前缀; 为 `None` 表示本次不在第二段 |
+| 前序结果 | 声明 `needs_partial` 后, 插件排在聚合的第二段执行, 经只读的 `query.partial_result` 读取前序已确定的单值字段, 以及前序来源取得的封面、缩略图、预告片地址与剧照分组 (`extrafanart_urls`: `{来源: [url...]}`). 只含已完成节点的贡献, 不等于最终图片列表的前缀; 为 `None` 表示本次不在第二段 |
+| 剧照兜底 | 声明 `stills_fallback` 后, 插件排在普通/依赖/最后手段来源之后执行, `query.partial_result` 包含前序全部来源的剧照分组. 插件应先检查其他来源是否已有全套高清剧照, 有则直接返回 `None`、不要发出请求. 该段来源只贡献剧照, 不参与标量取值 |
 | 文件指纹 | 声明 `uses_file_hash` 后, Amane 在刮削前计算关联文件的 oshash, 经 `query.file_hash` 传入; 本次没有关联文件时为 `None` |
 
 #### 元数据字段
