@@ -44,6 +44,18 @@ EXTRAFANART_CONCURRENCY = 4
 _PLACEHOLDER_PATH_MARKERS: tuple[str, ...] = ("/now_printing/", "/noimage.")
 
 
+def _maybe_decrypt_javdb_jpeg(path: Path) -> bool:
+    """JavDB 图床把 JPEG 逐字节与首字节做 XOR; 解出后覆盖原文件并返回 True."""
+    data = path.read_bytes()
+    if len(data) < 4:
+        return False
+    key = data[0]
+    if data[1] ^ key != 0xFF or data[2] ^ key != 0xD8:
+        return False
+    path.write_bytes(bytes(b ^ key for b in data[1:]))
+    return True
+
+
 def unscaled_size(record: Resource, path: Path) -> tuple[int, int] | None:
     """判裁切用的尺寸: 超分就地放大盘上字节, 按记录的倍率除回超分前的尺寸.
 
@@ -268,6 +280,8 @@ class ResourceStore:
                 logger.warning("resource download failed", url=url, host=urlsplit(url).hostname)
                 return None
             mime = detect_media_type(tmp)
+            if not is_image_mime(mime) and _maybe_decrypt_javdb_jpeg(tmp):
+                mime = detect_media_type(tmp)
             if image_only and not is_image_mime(mime):
                 logger.warning("resource is not an image", url=url, mime=mime)
                 return None
