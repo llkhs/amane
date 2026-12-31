@@ -67,12 +67,20 @@ jobs:
       - name: just windows-app
         run: just windows-app
 
+      - name: Prepare artifact name
+        id: meta
+        shell: pwsh
+        run: |
+          # 分支名可含 / 等文件系统非法字符, 产物名统一替换为 -.
+          $ref = $env:GITHUB_REF_NAME -replace '[\\/:*?"<>|]', '-'
+          "ref=$ref" | Add-Content $env:GITHUB_OUTPUT
+
       - name: Zip Amane
         id: zip
         shell: pwsh
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $zip = "dist/Amane-$tag-windows-x64.zip"
+          $ref = "${{ steps.meta.outputs.ref }}"
+          $zip = "dist/Amane-$ref-windows-x64.zip"
           if (-not (Test-Path dist/Amane/Amane.exe)) { throw "dist/Amane/Amane.exe missing" }
           if (-not (Test-Path dist/Amane/onedir/Amane.Server.exe)) { throw "onedir/Amane.Server.exe missing" }
           if (-not (Test-Path dist/Amane/web/dist/index.html)) { throw "web/dist/index.html missing" }
@@ -84,7 +92,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Amane-windows-${{ github.ref_name }}
+          name: Amane-windows-${{ steps.meta.outputs.ref }}
           path: ${{ steps.zip.outputs.zip }}
           if-no-files-found: error
 
