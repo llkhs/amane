@@ -6,7 +6,7 @@ from sqlalchemy import Boolean, Column, Index, String, Text, UniqueConstraint, e
 from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import JSON, Field, SQLModel, col, select
 
-from ..enums import ActorGender, DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode
+from ..enums import ActorGender, DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode, ScrapeMode
 from ..library import (
     DEFAULT_SUBTITLE_EXTENSIONS,
     DEFAULT_TRAILER_PATTERN,
@@ -388,6 +388,8 @@ class Library(SQLModel, table=True):
     path: str = Field(nullable=False)
     automation: LibraryAutomation = Field(default=LibraryAutomation.SCRAPE)
     """自动化级别: none 不监控 / watch 仅入库 / scrape 入库并自动刮削. 库本身始终有效."""
+    scrape_mode: ScrapeMode = Field(default=ScrapeMode.ONLINE)
+    """库内文件默认的刮削模式; 显式指定 mode 的刮削任务不受它影响."""
     auto_organize: bool = Field(default=False)
     """刮削成功后为该文件自动入队 ORGANIZE (单文件范围, 随刮削任务成链).
 

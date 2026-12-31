@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Self
 from pydantic import BaseModel, Field, model_validator
 
 from ...db import Library
-from ...enums import DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode
+from ...enums import DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode, ScrapeMode
 from ...library import (
     DEFAULT_SUBTITLE_EXTENSIONS,
     DEFAULT_TRAILER_PATTERN,
@@ -37,6 +37,7 @@ class LibraryCreateRequest(BaseModel):
     """显示名; 留空则取路径 basename."""
     path: str
     automation: LibraryAutomation = LibraryAutomation.SCRAPE
+    scrape_mode: ScrapeMode = ScrapeMode.ONLINE
     auto_organize: bool = False
     ingest: LibraryIngest = LibraryIngest.NATIVE
     cloud_path: str | None = None
@@ -84,6 +85,7 @@ class LibraryResponse(BaseModel):
     name: str
     path: str
     automation: LibraryAutomation
+    scrape_mode: ScrapeMode
     auto_organize: bool
     ingest: LibraryIngest
     cloud_path: str | None = None

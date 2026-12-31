@@ -9,7 +9,7 @@ from pydantic_ai.capabilities import Capability
 from ..api.support.path_validation import check_directory_path
 from ..db.models import Library, TaskType
 from ..db.repo_types import LibraryUpdates
-from ..enums import LibraryAutomation, LibraryIngest
+from ..enums import LibraryAutomation, LibraryIngest, ScrapeMode
 from ..handlers.models import RefreshPayload, ScanMode
 from .tools import TOOL_OK, AgentDeps, require_approval, unknown_field_error
 
@@ -18,6 +18,7 @@ _LIBRARY_UPDATE_KEYS = frozenset(
         "name",
         "path",
         "automation",
+        "scrape_mode",
         "auto_organize",
         "ingest",
         "cloud_path",
@@ -68,6 +69,7 @@ def build_library_ops_capability() -> Capability[AgentDeps]:
         path: str,
         name: str | None = None,
         automation: LibraryAutomation = LibraryAutomation.SCRAPE,
+        scrape_mode: ScrapeMode = ScrapeMode.ONLINE,
         auto_organize: bool = False,
         recursive: bool = True,
         patterns: list[str] | None = None,
@@ -85,6 +87,7 @@ def build_library_ops_capability() -> Capability[AgentDeps]:
                 name=display,
                 path=path,
                 automation=automation,
+                scrape_mode=scrape_mode,
                 auto_organize=auto_organize,
                 recursive=recursive,
                 patterns=patterns,
@@ -125,6 +128,11 @@ def build_library_ops_capability() -> Capability[AgentDeps]:
                 patch["automation"] = LibraryAutomation(patch["automation"])
             except ValueError:
                 return {"error": f"无效的 automation: {patch['automation']}"}
+        if "scrape_mode" in patch:
+            try:
+                patch["scrape_mode"] = ScrapeMode(patch["scrape_mode"])
+            except ValueError:
+                return {"error": f"无效的 scrape_mode: {patch['scrape_mode']}"}
         if "ingest" in patch:
             try:
                 patch["ingest"] = LibraryIngest(patch["ingest"])

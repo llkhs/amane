@@ -14,6 +14,7 @@ from .images import (
     validate_crop_box,
 )
 from .nfo import write_nfo
+from .offline import OfflineNfo, OfflineNfoError, OfflineSource, discover_offline_source, parse_nfo
 from .pipeline import MaterializedImages, manual_crop_image, materialize_images
 from .resource_store import AcquireResult, ResourceStore, UpscaleOutcome, derived_locator
 
@@ -21,6 +22,9 @@ __all__ = [
     "AcquireResult",
     "CropRotation",
     "MaterializedImages",
+    "OfflineNfo",
+    "OfflineNfoError",
+    "OfflineSource",
     "ResourceStore",
     "UpscaleOutcome",
     "allows_poster_crop",
@@ -29,10 +33,12 @@ __all__ = [
     "crop_box",
     "crop_poster",
     "derived_locator",
+    "discover_offline_source",
     "format_crop_box_args",
     "manual_crop_image",
     "materialize_images",
     "needs_upscale",
+    "parse_nfo",
     "probe_oriented_size",
     "probe_size",
     "rotated_size",

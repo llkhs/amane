@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, TypeAdapter, field_validator, model_valid
 
 from ...db import MediaFile, Repository, TaskStatus, TaskType
 from ...db.embeddings import EmbeddingKind
+from ...enums import ScrapeMode
 from ...handlers import (
     ActorPushPayload,
     ActorPushResult,
@@ -167,6 +168,9 @@ class ScrapeRequest(BaseModel):
         default_factory=lambda: {CacheKind.metadata, CacheKind.trans},
         description="启用的缓存种类 (metadata: 复用 DB per-site 快照; trans: 复用译文). 空集 = 全部强制刷新",
     )
+    mode: ScrapeMode | None = Field(
+        default=None, description="刮削模式; 留空沿用媒体库设置, 没有媒体文件时使用在线模式"
+    )
 
     @field_validator("number", mode="before")
     @classmethod
@@ -201,6 +205,7 @@ class ScrapeRequest(BaseModel):
                     content_type=self.content_type or infer_content_type(self.number),
                     media_file_id=self.media_id,
                     use_cache=self.use_cache,
+                    mode=self.mode,
                 )
             parsed = parse_file_info(media.path)
             assert parsed.number is not None
@@ -209,12 +214,14 @@ class ScrapeRequest(BaseModel):
                 content_type=self.content_type or parsed.content_type,
                 media_file_id=self.media_id,
                 use_cache=self.use_cache,
+                mode=self.mode,
             )
         assert self.number is not None
         return ScrapePayload(
             number=self.number,
             content_type=self.content_type or infer_content_type(self.number),
             use_cache=self.use_cache,
+            mode=self.mode,
         )
 
 

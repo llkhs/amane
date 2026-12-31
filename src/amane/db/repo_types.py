@@ -9,7 +9,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
-from ..enums import ActorGender, DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode
+from ..enums import ActorGender, DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode, ScrapeMode
 from ..parsing import ContentType, Mosaic
 from ..utils.dates import normalize_calendar_date
 from .models import (
@@ -372,6 +372,7 @@ class LibraryUpdates(TypedDict, total=False):
     name: str
     path: str
     automation: LibraryAutomation
+    scrape_mode: ScrapeMode
     auto_organize: bool
     ingest: LibraryIngest
     cloud_path: str | None

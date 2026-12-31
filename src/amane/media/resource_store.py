@@ -8,6 +8,7 @@
 import asyncio
 import hashlib
 import re
+import shutil
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
@@ -197,6 +198,62 @@ class ResourceStore:
     @property
     def data_dir(self) -> Path:
         return self._base_dir.parent
+
+    def internal_url(self, locator: str) -> str:
+        """既有 Resource 的内部直出地址; 不经代理, 也不触发下载."""
+        return f"{RESOURCE_URL_PREFIX}/{self.url_hash(locator)}"
+
+    async def import_local_image(self, source: Path) -> Resource | None:
+        """把本地图片复制进 Resource 目录, 以内容哈希为 locator 登记. 非图片或读取失败返回 None.
+
+        内容寻址让同一字节复用同一条记录, 文件内容变化后重新刮削得到新的 locator;
+        旧记录由 CLEANUP 按引用回收. 源文件移动或删除不影响已导入的资源.
+        """
+        try:
+            if not source.is_file():
+                return None
+            digest = await asyncio.to_thread(self._hash_file, source)
+        except OSError:
+            logger.warning("local resource read failed", path=str(source))
+            return None
+
+        locator = f"local:{digest}"
+        suffix = source.suffix.lower()
+        ext = suffix if suffix and len(suffix) <= 6 else ".bin"
+        dest = self._compute_path(locator, ext=ext)
+        async with self._serialized(locator):
+            existing = await self.get_by_url(locator)
+            # 与 acquire 同口径: 记录在且盘上副本存在即命中. 副本可能已被就地超分, 不以内容哈希再判一次.
+            if existing is not None and self.full_path(existing).exists():
+                return existing
+
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_name(f"{dest.stem}.{uuid4().hex}.part{dest.suffix}")
+            try:
+                await asyncio.to_thread(shutil.copyfile, source, tmp)
+                mime = detect_media_type(tmp)
+                if not is_image_mime(mime):
+                    logger.warning("local resource is not an image", path=str(source), mime=mime)
+                    return None
+                record = (
+                    existing if existing is not None else Resource(url=locator, file_path=self._relative_path(dest))
+                )
+                record.file_path = self._relative_path(dest)
+                record.content_hash = digest
+                record.size = tmp.stat().st_size
+                record.mime_type = mime
+                record.meta = {}
+                async with self._write_session() as session:
+                    session.add(record)
+                    await session.flush()
+                    tmp.replace(dest)
+                    await session.commit()
+                return record
+            except OSError:
+                logger.warning("local resource import failed", path=str(source))
+                return None
+            finally:
+                tmp.unlink(missing_ok=True)
 
     async def resolve(self, url: str) -> Path | None:
         record = await self.get_by_url(url)

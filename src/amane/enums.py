@@ -145,6 +145,13 @@ class DownloadableResource(StrEnum):
     trailer = "trailer"
 
 
+class ScrapeMode(StrEnum):
+    """媒体文件刮削的元数据来源. 离线模式只读取同目录附属文件, 不访问网络."""
+
+    ONLINE = "online"
+    OFFLINE = "offline"
+
+
 class MetadataField(StrEnum):
     TITLE = "title"
     PLOT = "plot"

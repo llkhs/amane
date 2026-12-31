@@ -65,6 +65,12 @@ class TestSubmitTask:
         assert overridden.status_code == 202
         assert overridden.json()["payload"]["scan"] == ["remove"]
 
+        offline_refresh = await client.post(
+            "tasks", json={"type": "refresh", "library_id": lib.id, "scan": [], "scrape_mode": "offline"}
+        )
+        assert offline_refresh.status_code == 202
+        assert offline_refresh.json()["payload"]["scrape_mode"] == "offline"
+
         org = await client.post("tasks", json={"type": "organize", "library_id": lib.id})
         assert org.status_code == 202
         assert org.json()["payload"]["write_nfo"] is True
@@ -97,6 +103,11 @@ class TestSubmitTask:
         assert scrape.json()["payload"]["number"] == "MIDV-123"
         assert sorted(scrape.json()["payload"]["use_cache"]) == ["metadata", "trans"]
         assert scrape.json()["payload"]["content_type"] == "censored"
+        offline_scrape = await client.post("tasks", json={"type": "scrape", "number": "MIDV-123", "mode": "offline"})
+        assert offline_scrape.status_code == 202
+        assert offline_scrape.json()["payload"]["mode"] == "offline"
+        invalid_mode = await client.post("tasks", json={"type": "scrape", "number": "MIDV-123", "mode": "bogus"})
+        assert invalid_mode.status_code == 422
         for number, expected in (
             ("FC2-PPV-1234567", "fc2"),
             ("vixen.23.04.15", "western"),

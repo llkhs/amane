@@ -1,4 +1,6 @@
+import asyncio
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from structlog.contextvars import bind_contextvars
@@ -16,10 +18,11 @@ from ..crawlers.models import SearchQuery
 from ..crawlers.site_roles import builtin_descriptors
 from ..db.facet_rules import RulesByKind
 from ..db.models import TaskType
-from ..enums import ActorGender, MetadataField
-from ..media import materialize_images
+from ..db.repo_types import MetadataFields
+from ..enums import ActorGender, MetadataField, ScrapeMode
+from ..media import OfflineNfo, OfflineNfoError, discover_offline_source, materialize_images
 from ..observability import current
-from ..observability.models import SiteOutcomeKind
+from ..observability.models import SiteOutcomeKind, SiteOutcomeRecord
 from ..plugins.models import SourceDescriptor, SourceTrait
 from ._common import ensure_oshash, finalize_media_file
 from .models import ActorScrapePayload, CacheKind, OrganizePayload, ScrapePayload, ScrapeResult
@@ -74,6 +77,19 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
     async def handle(self, payload: ScrapePayload) -> TaskResult[ScrapeResult]:
         bind_contextvars(number=payload.number)
 
+        file = None
+        if payload.media_file_id:
+            file = await self._repo.get_media_file(media_id=payload.media_file_id)
+
+        # 任务显式给出的模式优先; 缺省沿媒体库设置, 没有媒体文件时按在线模式处理.
+        mode = payload.mode
+        if mode is None and file is not None:
+            library = await self._repo.get_library(file.library_id)
+            if library is not None:
+                mode = ScrapeMode(library.scrape_mode)
+        if mode is ScrapeMode.OFFLINE:
+            return await self._handle_offline(payload, file)
+
         content_type = payload.content_type
         progress_total = len(SCALAR_FIELDS) + _PROGRESS_POST_STEPS
         rec = current()
@@ -97,10 +113,6 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
         if not crawlers:
             current().warning("no crawlers available", requested=route)
             return TaskResult(success=False, error=f"番号 {payload.number} 没有可用来源")
-
-        file = None
-        if payload.media_file_id:
-            file = await self._repo.get_media_file(media_id=payload.media_file_id)
 
         # 仅当本次可用来源声明需要指纹时计算 oshash.
         file_hash = file.oshash if file else None
@@ -253,6 +265,116 @@ class ScrapeHandler(TaskHandler[ScrapePayload, ScrapeResult]):
             followups=[*actor_followups, *organize_followups],
         )
 
+    async def _handle_offline(self, payload: ScrapePayload, file: MediaFile | None) -> TaskResult[ScrapeResult]:
+        """只读取媒体文件同目录的 NFO 与图片, 不调用任何爬虫或下载通道."""
+        rec = current()
+        progress_total = len(SCALAR_FIELDS) + _PROGRESS_POST_STEPS
+        if file is None:
+            return TaskResult(success=False, error="离线刮削需要媒体文件; 请从媒体库或文件行发起")
+
+        await self.report_progress(0, progress_total, "offline")
+        try:
+            source = await asyncio.to_thread(discover_offline_source, Path(file.path), payload.number)
+        except OfflineNfoError as exc:
+            rec.warning("offline nfo parse failed", path=file.path, error=str(exc))
+            return TaskResult(success=False, error=str(exc))
+        if source is None:
+            return TaskResult(
+                success=False,
+                error=f"未找到 {payload.number} 的本地 NFO 或图片: {Path(file.path).parent}",
+            )
+
+        rec.info(
+            "offline scraping started",
+            nfo=str(source.nfo_path) if source.nfo_path is not None else None,
+            poster_files=len(source.poster_files),
+            thumb_files=len(source.thumb_files),
+            extrafanart_files=len(source.extrafanart_files),
+        )
+
+        nfo = source.nfo
+        fields: MetadataFields = {
+            "poster_urls": await self._import_local_images(source.poster_files) or (nfo.poster_urls if nfo else []),
+            "thumb_urls": await self._import_local_images(source.thumb_files) or (nfo.thumb_urls if nfo else []),
+        }
+        extrafanart = await self._import_local_images(source.extrafanart_files)
+        if nfo is None:
+            # 只有图片没有 NFO: 只补图片字段, 不清空既有文本元数据与来源标记.
+            if extrafanart:
+                fields["extrafanart_urls"] = {"offline": extrafanart}
+            if not fields["poster_urls"]:
+                fields.pop("poster_urls")
+            if not fields["thumb_urls"]:
+                fields.pop("thumb_urls")
+        else:
+            fields.update(
+                title=nfo.title,
+                actors=[actor.name for actor in nfo.actors],
+                studio=nfo.studio,
+                publisher=nfo.publisher,
+                release=nfo.release,
+                runtime=nfo.runtime,
+                tags=nfo.tags,
+                series=nfo.series,
+                plot=nfo.plot,
+                directors=nfo.directors,
+                trailer_urls=list(nfo.trailer_urls),
+                extrafanart_urls={"offline": extrafanart} if extrafanart else {},
+                scores={"offline": nfo.score} if nfo.score is not None else {},
+                external_ids=dict(nfo.external_ids),
+                source_urls=dict(nfo.source_urls),
+                field_sources={
+                    field.value: "offline" for field, value in _offline_scalar_sources(nfo).items() if _has_value(value)
+                },
+                raw={"offline": nfo.model_dump(mode="json")},
+            )
+
+        await self.report_progress(len(SCALAR_FIELDS), progress_total, "materialize")
+        meta = await self._repo.upsert_metadata(
+            number=payload.number,
+            content_type=payload.content_type,
+            actor_genders={
+                actor.name: actor.gender
+                for actor in (nfo.actors if nfo is not None else [])
+                if actor.gender != ActorGender.UNKNOWN
+            },
+            merge_raw=nfo is not None,
+            **fields,
+        )
+        await finalize_media_file(self._repo, payload.media_file_id, meta.id)
+        organize_followups = await self._auto_organize_followups(payload, file)
+        await self.report_progress(progress_total, progress_total, "done")
+
+        assert meta.id is not None
+        field_sources = fields.get("field_sources") or {}
+        outcomes = [
+            SiteOutcomeRecord(
+                site="offline",
+                outcome=SiteOutcomeKind.OK,
+                detail=source.nfo_path.name if source.nfo_path is not None else "本地图片",
+            )
+        ]
+        rec.info("offline scrape completed", metadata_id=meta.id, organize_followups=len(organize_followups))
+        return TaskResult(
+            success=True,
+            result=ScrapeResult(
+                metadata_id=meta.id,
+                field_sources=field_sources,
+                failed_sites=[],
+                outcomes=outcomes,
+            ),
+            followups=organize_followups,
+        )
+
+    async def _import_local_images(self, paths: Sequence[Path]) -> list[str]:
+        """按序导入本地图片并返回内部直出地址; 非图片或读取失败跳过."""
+        urls: list[str] = []
+        for path in paths:
+            resource = await self._resource_store.import_local_image(path)
+            if resource is not None:
+                urls.append(self._resource_store.internal_url(resource.url))
+        return urls
+
     async def _load_rules(self, names: RuleQuery) -> RulesByKind | None:
         """按本次候选名取治理规则, 供聚合在取值前折叠分类字段.
 
@@ -383,3 +505,27 @@ def _previous_homepages(db_data: object) -> list[str]:
     if not isinstance(source_urls, dict):
         return []
     return [url for site, url in source_urls.items() if site in _OFFICIAL_SOURCES and isinstance(url, str)]
+
+
+def _has_value(value: object) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, (str, list, dict)):
+        return bool(value)
+    return True
+
+
+def _offline_scalar_sources(nfo: OfflineNfo) -> dict[MetadataField, object]:
+    """离线来源实际给出的单源标量字段; 与聚合的 field_sources 同一组字段."""
+    return {
+        MetadataField.TITLE: nfo.title,
+        MetadataField.ACTORS: nfo.actors,
+        MetadataField.TAGS: nfo.tags,
+        MetadataField.RELEASE: nfo.release,
+        MetadataField.RUNTIME: nfo.runtime,
+        MetadataField.DIRECTORS: nfo.directors,
+        MetadataField.SERIES: nfo.series,
+        MetadataField.STUDIO: nfo.studio,
+        MetadataField.PUBLISHER: nfo.publisher,
+        MetadataField.PLOT: nfo.plot,
+    }

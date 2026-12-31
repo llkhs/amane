@@ -161,6 +161,7 @@ class RefreshHandler(TaskHandler[RefreshPayload, RefreshResult]):
                         number=parsed.number,
                         content_type=parsed.content_type,
                         use_cache=payload.use_cache,
+                        mode=payload.scrape_mode,
                     ).model_dump(mode="json"),
                 )
             )

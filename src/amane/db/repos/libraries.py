@@ -4,7 +4,7 @@ from typing import Unpack
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from ...enums import DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode
+from ...enums import DownloadableResource, LibraryAutomation, LibraryIngest, LinkMode, MoveMode, ScrapeMode
 from ...library import (
     DEFAULT_SUBTITLE_EXTENSIONS,
     DEFAULT_TRAILER_PATTERN,
@@ -66,6 +66,7 @@ class LibrariesRepoMixin(RepositoryMixinBase):
         name: str,
         path: str,
         automation: LibraryAutomation = LibraryAutomation.SCRAPE,
+        scrape_mode: ScrapeMode = ScrapeMode.ONLINE,
         auto_organize: bool = False,
         ingest: LibraryIngest = LibraryIngest.NATIVE,
         cloud_path: str | None = None,
@@ -112,6 +113,7 @@ class LibrariesRepoMixin(RepositoryMixinBase):
                 name=name,
                 path=path,
                 automation=automation,
+                scrape_mode=scrape_mode,
                 auto_organize=auto_organize,
                 ingest=ingest,
                 cloud_path=cloud_path,
@@ -208,6 +210,8 @@ class LibrariesRepoMixin(RepositoryMixinBase):
                 lib.path = canonical_path
             if "automation" in updates:
                 lib.automation = updates["automation"]
+            if "scrape_mode" in updates:
+                lib.scrape_mode = updates["scrape_mode"]
             if "auto_organize" in updates:
                 lib.auto_organize = updates["auto_organize"]
             if "ingest" in updates:

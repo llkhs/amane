@@ -10,7 +10,7 @@ from starlette.status import HTTP_403_FORBIDDEN
 from ..db import Library, MediaFileStatus, Repository
 from ..db.embeddings import EmbeddingKind
 from ..db.models import TaskType
-from ..enums import DownloadableResource
+from ..enums import DownloadableResource, ScrapeMode
 from ..observability.models import OrganizeConflict, SiteOutcomeRecord
 from ..parsing import ContentType, infer_content_type
 from ..utils.path import is_descendant, is_resolved_path, resolved_path
@@ -88,6 +88,8 @@ class RefreshPayload(LibraryScanBase):
     scrape: set[MediaFileStatus] = {MediaFileStatus.PENDING}
     use_cache: set[CacheKind] = {CacheKind.metadata, CacheKind.trans}
     """空集 = 全部强制刷新. 原样转发给派生的 SCRAPE."""
+    scrape_mode: ScrapeMode | None = None
+    """派生的 SCRAPE 使用的刮削模式; None 沿用媒体库设置."""
 
 
 class RefreshResult(BaseModel):
@@ -105,6 +107,8 @@ class ScrapePayload(BaseModel):
     content_type: ContentType = ContentType.CENSORED
     media_file_id: int | None = None
     use_cache: set[CacheKind] = {CacheKind.metadata, CacheKind.trans}
+    mode: ScrapeMode | None = None
+    """刮削模式; None 沿用媒体库设置, 没有媒体文件时按在线模式处理."""
 
 
 def build_feed_scrape_payload(feed: Feed, number: str) -> ScrapePayload:

@@ -37,6 +37,7 @@ class TestLibraries:
         body = created.json()
         assert body["path"] == str(target)
         assert body["automation"] == "scrape"
+        assert body["scrape_mode"] == "online"
         assert body["ingest"] == "native"
         assert body["cloud_path"] is None
         assert body["name"] == "incoming"
@@ -70,6 +71,7 @@ class TestLibraries:
                 "name": "Full Library",
                 "path": str(full_dir),
                 "automation": "none",
+                "scrape_mode": "offline",
                 "recursive": False,
                 "patterns": ["*.mp4"],
                 "move_mode": "hardlink",
@@ -85,6 +87,7 @@ class TestLibraries:
         assert full.status_code == 201
         fbody = full.json()
         assert fbody["name"] == "Full Library"
+        assert fbody["scrape_mode"] == "offline"
         assert fbody["move_mode"] == "hardlink"
         assert fbody["video_template"] == "/out/{number}/{number}.mp4"
         assert fbody["blacklist_patterns"] == ["广告", "(?i)ads[0-9]+"]
@@ -94,6 +97,7 @@ class TestLibraries:
             f"libraries/{lib_id}",
             json={
                 "move_mode": "symlink",
+                "scrape_mode": "online",
                 "write_nfo": False,
                 "copy_resources": ["thumb"],
                 "trailer_pattern": "预告",
@@ -108,6 +112,7 @@ class TestLibraries:
         assert patched.status_code == 200
         pbody = patched.json()
         assert pbody["move_mode"] == "symlink"
+        assert pbody["scrape_mode"] == "online"
         assert pbody["write_nfo"] is False
         assert pbody["copy_resources"] == ["thumb"]
         assert pbody["trailer_pattern"] == "预告"
