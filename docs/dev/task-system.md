@@ -10,7 +10,7 @@
 | 任务 | 职责 | 排除范围 |
 | ------ | ------ | ------ |
 | `REFRESH` | 扫描增删、注册 MediaFile、fan-out SCRAPE (`use_cache` 原样转发); 整库范围时顺带写入清理清单 | 移动文件、写 NFO |
-| `SCRAPE` | 联网聚合 → DB → Resource; `media_file_id` 只作查询输入 (番号 / oshash) 与回写关联 | 库内移动 / NFO |
+| `SCRAPE` | 联网聚合或离线读取同目录附属文件 → DB → Resource; `media_file_id` 作查询输入与回写关联 (离线模式必需) | 库内移动 / NFO |
 | `ORGANIZE` | 范围内已有 Metadata 的 MediaFile 按路径模板落盘, 并删除本次腾空的目录; 缺资源时 `acquire` 可出站 HTTP | 扫描磁盘、运行爬虫、修改 Metadata |
 | `SCAN_INVALID` | 遍历库产出清理清单 (文件黑名单 / 小于最小视频大小 / 残留目录 / 空目录), 写入进程内清单存放 | 一切写操作 |
 | `DELETE` | 按清单标识删除文件与目录, 删对应索引, 按需剪枝 | 整库重新扫描、重新生成清单、写 NFO、回收 Resource |
@@ -47,6 +47,10 @@ ORGANIZE 只读取范围内的 `MediaFile` 行: 缺省为该库全部索引, 显
 `add + remove` 只对扫描目录内的索引计算差集, 非递归时仅比较直属文件. fan-out 候选同样限定在扫描范围内 (递归含子目录, 非递归仅直属文件, 整库范围即库根) 并与 `scrape` 状态取交集, `limit=None` 避免默认分页截断. 不允许将全部路径写入 SQL `IN` / `NOT IN`, 因为拆批会使 `NOT IN` 误判其它批的路径. 仅 `remove` 时逐条检查库内路径是否存在, 不遍历磁盘树. 写入 `MediaFile.path`、按路径查找与计算差集均用 NFC, 磁盘访问经 `existing_disk_path`.
 
 登记只读取文件状态; REFRESH 的 `add` 扫描更新存量大小, 读取失败保留已知值. 文件移动保留大小, API 改指则清空. 指纹仅在 SCRAPE 的可用来源需要且尚未记录时计算, 失败不阻断刮削. REFRESH 须指定库; 不入库的刮削经 `ScrapeSubmission` 的 by-number 路径执行.
+
+## 离线刮削
+
+`ScrapePayload.mode` 为 `offline` 时, `ScrapeHandler` 不取爬虫、不下载图片, 只按 `media_file.path` 读取同目录 NFO 与图片: NFO 解析失败或没有可用附属文件即任务失败, 不改 Metadata; 有 NFO 时其字段覆盖未锁定字段 (raw 按 `offline` 站点合并), 仅有图片时只补图片字段, 不动既有文本与来源标记. 本地图片经 `ResourceStore.import_local_image` 以内容哈希导入, 写入 Metadata 的是内部直出地址. 离线成功不派生 ACTOR_SCRAPE, 自动整理后继与在线路径一致. 模式缺省取 `Library.scrape_mode` (经 MediaFile 所属库), 没有 MediaFile 时为 online; `RefreshPayload.scrape_mode` 原样转发给派生的 SCRAPE.
 
 ## 站点级复用
 
