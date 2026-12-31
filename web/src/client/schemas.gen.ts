@@ -4611,6 +4611,10 @@ export const LibraryCreateRequestSchema = {
             $ref: '#/components/schemas/LibraryAutomation',
             default: 'scrape'
         },
+        scrape_mode: {
+            $ref: '#/components/schemas/ScrapeMode',
+            default: 'online'
+        },
         auto_organize: {
             type: 'boolean',
             title: 'Auto Organize',
@@ -4861,6 +4865,9 @@ export const LibraryResponseSchema = {
         automation: {
             $ref: '#/components/schemas/LibraryAutomation'
         },
+        scrape_mode: {
+            $ref: '#/components/schemas/ScrapeMode'
+        },
         auto_organize: {
             type: 'boolean',
             title: 'Auto Organize'
@@ -5051,6 +5058,7 @@ export const LibraryResponseSchema = {
         'name',
         'path',
         'automation',
+        'scrape_mode',
         'auto_organize',
         'ingest',
         'recursive',
@@ -5095,6 +5103,16 @@ export const LibraryUpdateRequestSchema = {
             anyOf: [
                 {
                     $ref: '#/components/schemas/LibraryAutomation'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
+        scrape_mode: {
+            anyOf: [
+                {
+                    $ref: '#/components/schemas/ScrapeMode'
                 },
                 {
                     type: 'null'
@@ -7973,6 +7991,16 @@ export const RefreshSubmissionSchema = {
                 'trans'
             ]
         },
+        scrape_mode: {
+            anyOf: [
+                {
+                    $ref: '#/components/schemas/ScrapeMode'
+                },
+                {
+                    type: 'null'
+                }
+            ]
+        },
         type: {
             type: 'string',
             const: 'refresh',
@@ -8905,6 +8933,16 @@ export const ScheduleUpdateRequestSchema = {
     title: 'ScheduleUpdateRequest'
 } as const;
 
+export const ScrapeModeSchema = {
+    type: 'string',
+    enum: [
+        'online',
+        'offline'
+    ],
+    title: 'ScrapeMode',
+    description: '媒体文件刮削的元数据来源. 离线模式只读取同目录附属文件, 不访问网络.'
+} as const;
+
 export const ScrapeResultSchema = {
     properties: {
         type: {
@@ -8998,6 +9036,17 @@ export const ScrapeSubmissionSchema = {
             uniqueItems: true,
             title: 'Use Cache',
             description: '启用的缓存种类 (metadata: 复用 DB per-site 快照; trans: 复用译文). 空集 = 全部强制刷新'
+        },
+        mode: {
+            anyOf: [
+                {
+                    $ref: '#/components/schemas/ScrapeMode'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            description: '刮削模式; 留空沿用媒体库设置, 没有媒体文件时使用在线模式'
         },
         type: {
             type: 'string',

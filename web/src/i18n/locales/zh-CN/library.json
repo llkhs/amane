@@ -16,6 +16,10 @@
       "remove": {
         "label": "清理失效记录",
         "desc": "删除磁盘上已不存在的文件记录"
+      },
+      "offline": {
+        "label": "离线刮削",
+        "desc": "不访问网络, 读取文件同目录的 NFO 与图片并填充影片"
       }
     }
   },
@@ -86,6 +90,12 @@
   "autoOrganize": {
     "label": "自动整理",
     "hint": "刮削完成后自动整理相应文件"
+  },
+  "scrapeMode": {
+    "label": "刮削模式",
+    "hint": "在线抓取网络来源; 离线只读取文件同目录的 NFO 与图片",
+    "online": "在线",
+    "offline": "离线"
   },
   "ingest": {
     "label": "文件发现方式",

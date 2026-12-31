@@ -30,6 +30,7 @@ import type {
   RoutineType,
   SavedQueryEntity,
   ScanMode,
+  ScrapeMode,
   SiteOutcomeKind,
   SortOrder,
   SubmitTaskData,
@@ -114,6 +115,8 @@ export const DOWNLOADABLE_RESOURCES = exhaustiveTuple<DownloadableResource>()(
 );
 
 export const LIBRARY_AUTOMATIONS = exhaustiveTuple<LibraryAutomation>()("none", "watch", "scrape");
+
+export const SCRAPE_MODES = exhaustiveTuple<ScrapeMode>()("online", "offline");
 
 export const LIBRARY_INGESTS = exhaustiveTuple<LibraryIngest>()("native", "clouddrive");
 

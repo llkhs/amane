@@ -30,6 +30,7 @@ import type {
   LibraryUpdateRequest,
   OptionalPathTemplateDefaults,
   PathTemplateSchemaResponse,
+  ScrapeMode,
 } from "@/client/types.gen";
 import { PathPicker } from "@/components/path-picker";
 import { copyText } from "@/lib/clipboard";
@@ -41,6 +42,7 @@ import {
   LIBRARY_AUTOMATIONS,
   LIBRARY_INGESTS,
   LINK_MODES,
+  SCRAPE_MODES,
 } from "@/lib/exhaustive-maps";
 import classes from "./library-form.module.css";
 import { templateCatalogFromPlaceholders } from "./template-highlight";
@@ -111,6 +113,7 @@ export interface LibraryFormState {
   trailer_template: string;
   subtitle_template: string;
   automation: LibraryAutomation;
+  scrape_mode: ScrapeMode;
   auto_organize: boolean;
   ingest: LibraryIngest;
   cloud_path: string;
@@ -146,6 +149,7 @@ export function emptyLibraryForm(schema?: PathTemplateSchemaResponse | null): Li
     trailer_template: defaults?.trailer_template ?? "",
     subtitle_template: defaults?.subtitle_template ?? "",
     automation: "scrape",
+    scrape_mode: "online",
     auto_organize: false,
     ingest: "native",
     cloud_path: "",
@@ -179,6 +183,7 @@ export function libraryFormFromResponse(lib: LibraryResponse): LibraryFormState 
     trailer_template: lib.trailer_template ?? "",
     subtitle_template: lib.subtitle_template ?? "",
     automation: lib.automation,
+    scrape_mode: lib.scrape_mode,
     auto_organize: lib.auto_organize,
     ingest: lib.ingest,
     cloud_path: lib.cloud_path ?? "",
@@ -227,6 +232,7 @@ function libraryFormValues(form: LibraryFormState): Record<string, unknown> {
     trailer_template: form.trailer_template.trim(),
     subtitle_template: form.subtitle_template.trim(),
     automation: form.automation,
+    scrape_mode: form.scrape_mode,
     auto_organize: form.auto_organize,
     ingest: form.ingest,
     cloud_path: form.ingest === "clouddrive" ? form.cloud_path.trim() : "",
@@ -556,6 +562,14 @@ export function LibraryFormFields({ value, onChange, showCreateOnly }: LibraryFo
             value={value.automation}
             onChange={(automation) => onChange({ ...value, automation })}
             getLabel={(level) => t(`automation.${level}`)}
+          />
+        </FieldChrome>
+        <FieldChrome label={t("scrapeMode.label")} description={t("scrapeMode.hint")}>
+          <EnumToggle
+            options={SCRAPE_MODES}
+            value={value.scrape_mode}
+            onChange={(scrape_mode) => onChange({ ...value, scrape_mode })}
+            getLabel={(mode) => t(`scrapeMode.${mode}`)}
           />
         </FieldChrome>
         <FieldChrome label={t("autoOrganize.label")} description={t("autoOrganize.hint")}>

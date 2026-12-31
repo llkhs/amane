@@ -54,6 +54,16 @@ export function LibraryActionButtons({
         color: "red",
       }),
   });
+  const offlineScrapeMutation = useMutation({
+    ...submitTaskMutation(),
+    onSuccess: () =>
+      notifications.show({ message: t("common:toast.scrapeStarted"), color: "blue" }),
+    onError: (err) =>
+      notifications.show({
+        message: extractErrorMessage(err, t("common:toast.operationFailed")),
+        color: "red",
+      }),
+  });
   const organizeMutation = useMutation({
     mutationFn: async () => {
       await submitTask({
@@ -133,6 +143,25 @@ export function LibraryActionButtons({
             <Text size="sm">{t("scan.modes.remove.label")}</Text>
             <Text size="xs" c="dimmed">
               {t("scan.modes.remove.desc")}
+            </Text>
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item
+            onClick={() =>
+              offlineScrapeMutation.mutate({
+                body: {
+                  type: "refresh",
+                  library_id: library.id,
+                  scan: ["add"],
+                  scrape: ["pending", "scraped", "failed", "skip"],
+                  scrape_mode: "offline",
+                },
+              })
+            }
+          >
+            <Text size="sm">{t("scan.modes.offline.label")}</Text>
+            <Text size="xs" c="dimmed">
+              {t("scan.modes.offline.desc")}
             </Text>
           </Menu.Item>
         </Menu.Dropdown>

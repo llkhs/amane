@@ -257,6 +257,14 @@
         "label": "File ID",
         "description": "Not needed for manual scrape"
       },
+      "mode": {
+        "label": "Scrape mode",
+        "description": "Leave empty to use the library setting; online is used when there is no media file",
+        "options": {
+          "online": "Online",
+          "offline": "Offline"
+        }
+      },
       "content_type": {
         "label": "Content Type",
         "description": "Leave empty to detect automatically",
@@ -339,6 +347,14 @@
             "metadata": "Metadata Cache",
             "trans": "Translation Cache"
           }
+        }
+      },
+      "scrape_mode": {
+        "label": "Scrape mode",
+        "description": "Leave empty to use the library setting",
+        "options": {
+          "online": "Online",
+          "offline": "Offline"
         }
       }
     },

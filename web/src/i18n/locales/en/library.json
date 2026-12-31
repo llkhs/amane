@@ -16,6 +16,10 @@
       "remove": {
         "label": "Remove dead entries",
         "desc": "Delete records for files that no longer exist on disk"
+      },
+      "offline": {
+        "label": "Offline scrape",
+        "desc": "Read NFO and images beside each file without network access, then fill film metadata"
       }
     }
   },
@@ -88,6 +92,12 @@
   "autoOrganize": {
     "label": "Auto organize",
     "hint": "Organize the file automatically once it is scraped"
+  },
+  "scrapeMode": {
+    "label": "Scrape mode",
+    "hint": "Online fetches network sources; offline reads only NFO and images beside each file",
+    "online": "Online",
+    "offline": "Offline"
   },
   "ingest": {
     "label": "File discovery",

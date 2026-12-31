@@ -2228,6 +2228,7 @@ export type LibraryCreateRequest = {
      */
     path: string;
     automation?: LibraryAutomation;
+    scrape_mode?: ScrapeMode;
     /**
      * Auto Organize
      */
@@ -2355,6 +2356,7 @@ export type LibraryResponse = {
      */
     path: string;
     automation: LibraryAutomation;
+    scrape_mode: ScrapeMode;
     /**
      * Auto Organize
      */
@@ -2457,6 +2459,7 @@ export type LibraryUpdateRequest = {
      */
     path?: string | null;
     automation?: LibraryAutomation | null;
+    scrape_mode?: ScrapeMode | null;
     /**
      * Auto Organize
      */
@@ -4010,6 +4013,7 @@ export type RefreshSubmission = {
      * Use Cache
      */
     use_cache?: Array<CacheKind>;
+    scrape_mode?: ScrapeMode | null;
     /**
      * Type
      */
@@ -4568,6 +4572,13 @@ export type ScheduleUpdateRequest = {
 };
 
 /**
+ * ScrapeMode
+ *
+ * 媒体文件刮削的元数据来源. 离线模式只读取同目录附属文件, 不访问网络.
+ */
+export type ScrapeMode = 'online' | 'offline';
+
+/**
  * ScrapeResult
  */
 export type ScrapeResult = {
@@ -4619,6 +4630,10 @@ export type ScrapeSubmission = {
      * 启用的缓存种类 (metadata: 复用 DB per-site 快照; trans: 复用译文). 空集 = 全部强制刷新
      */
     use_cache?: Array<CacheKind>;
+    /**
+     * 刮削模式; 留空沿用媒体库设置, 没有媒体文件时使用在线模式
+     */
+    mode?: ScrapeMode | null;
     /**
      * Type
      */
