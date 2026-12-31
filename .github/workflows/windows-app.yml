@@ -2,9 +2,16 @@ name: Windows app
 
 on:
   push:
+    branches:
+      - feat/offline-scrape
     tags:
       - "v*"
   workflow_dispatch:
+
+# 同一分支或标签只保留最新一次 Windows 构建, 连续推送不会并发占用 runner.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
